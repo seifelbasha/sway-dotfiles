@@ -2,7 +2,10 @@
 
 A Sway setup for **Debian 13 (trixie)** with Waybar, rofi, swaync, gtklock, foot and wezterm.
 Everything uses one dark blue/cyan palette (`#00141d` background, `#3d8fb8` accent).
-`Super+Shift+T` switches between that blue palette and a green (forest) one.
+`Super+Shift+T` switches between that blue palette and a green (forest) one: the bar, borders,
+menus, notifications, lock screen, terminal, zsh prompt, Dolphin and the wallpaper all follow.
+New terminals and Dolphin windows pick up the switch. Open shells recolor their prompt at the
+next command.
 
 ## Install on a fresh Debian 13
 
@@ -40,6 +43,8 @@ It will:
 - download **JetBrainsMono Nerd Font** to `~/.local/share/fonts` (icons in the bar, rofi
   and terminal need it)
 - download and install the **Orchis-Grey-Dark** GTK theme to `~/.themes`
+- make Dolphin use the sway colors even when opened from the app launcher
+- if your `~/.zshrc` uses Powerlevel10k, add one line so the prompt matches the theme
 - turn on dark mode for GTK apps and create `~/Screenshots` and `~/Videos`
 
 It never deletes anything. If a real file is in the way, it gets renamed to `*.bak-<date>`.
@@ -75,7 +80,7 @@ All of these are in `config`:
 |---|---|
 | Monitor layout / resolution | `output ...` (run `swaymsg -t get_outputs` to see names) |
 | Keyboard layouts | `xkb_layout us,ara` (`Alt+Shift` switches) |
-| Wallpaper | `output * bg $config_dir/wallpaper/underwater.png fill` |
+| Wallpaper | `output * bg $config_dir/wallpaper/underwater.png fill` (green theme uses `forest.jpg`) |
 | Brave web app on `Super+W` | the `--app-id=...` is specific to one installed web app |
 | Burp Suite on `Super+Ctrl+B` | points at `~/BurpSuiteCommunity/BurpSuite` |
 
@@ -91,6 +96,7 @@ All of these are in `config`:
 ├── foot/                  terminal (Super+Return)   → linked to ~/.config/foot
 ├── wezterm/               alt terminal              → linked to ~/.config/wezterm
 ├── kde/                   colors for KDE apps (Dolphin, Ark) under sway
+├── zsh/                   Powerlevel10k prompt colors (sourced from ~/.zshrc)
 ├── scripts/               bar menus (wifi, bluetooth, sound, battery, power), volume,
 │                          night light, theme switcher, recording, keybind help
 ├── wallpaper/

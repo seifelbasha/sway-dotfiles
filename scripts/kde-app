@@ -9,8 +9,11 @@
 # ~/.config (so app settings still save normally) except kdeglobals, which is
 # the real one with the color/icon groups taken from sway/kde/<theme>.kdeglobals.
 
+# Outside sway (e.g. in Plasma) just run the app normally
+[[ -n "$SWAYSOCK" ]] || exec "$@"
+
 sway="$HOME/.config/sway"
-real="${XDG_CONFIG_HOME:-$HOME/.config}"
+real="$HOME/.config"   # not $XDG_CONFIG_HOME: apps started from Dolphin already have the overlay set
 overlay="$HOME/.local/state/sway-kde/config"
 theme=$(cat "$sway/.theme" 2>/dev/null || echo blue)
 colors="$sway/kde/$theme.kdeglobals"
@@ -33,6 +36,12 @@ find "$overlay" -maxdepth 1 -xtype l -delete
     echo
     cat "$colors"
 } > "$overlay/kdeglobals"
+
+# fall back to Papirus-Dark if the theme's icon set isn't installed
+icons=$(awk -F= '/^\[Icons\]/{f=1;next} /^\[/{f=0} f&&$1=="Theme"{print $2}' "$colors")
+if [[ -n $icons && ! -d $HOME/.local/share/icons/$icons && ! -d /usr/share/icons/$icons ]]; then
+    sed -i "s/^Theme=$icons\$/Theme=Papirus-Dark/" "$overlay/kdeglobals"
+fi
 
 export XDG_CONFIG_HOME="$overlay"
 export XDG_CURRENT_DESKTOP=KDE

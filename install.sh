@@ -51,6 +51,26 @@ for rc in "$HOME/.zprofile" "$HOME/.profile"; do
 done
 command -v kbuildsycoca6 >/dev/null && XDG_MENU_PREFIX=plasma- kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
 
+echo "==> Dolphin from the app launcher uses the sway colors too"
+if [[ -f /usr/share/applications/org.kde.dolphin.desktop ]]; then
+    mkdir -p "$HOME/.local/share/applications"
+    sed "s|^Exec=dolphin|Exec=$DOT/scripts/kde-app dolphin|" \
+        /usr/share/applications/org.kde.dolphin.desktop \
+        > "$HOME/.local/share/applications/org.kde.dolphin.desktop"
+    echo "   ~/.local/share/applications/org.kde.dolphin.desktop"
+else
+    echo "   (dolphin not installed, skipped)"
+fi
+
+echo "==> zsh prompt colors (Powerlevel10k)"
+zline='[[ -r ~/.config/sway/zsh/p10k-theme.zsh ]] && source ~/.config/sway/zsh/p10k-theme.zsh  # sway theme colors'
+if [[ -f "$HOME/.zshrc" ]] && grep -q 'powerlevel10k\|p10k' "$HOME/.zshrc"; then
+    grep -qF 'sway/zsh/p10k-theme.zsh' "$HOME/.zshrc" || printf '\n%s\n' "$zline" >> "$HOME/.zshrc"
+    echo "   hooked into ~/.zshrc"
+else
+    echo "   (no Powerlevel10k in ~/.zshrc, skipped)"
+fi
+
 if [[ "${1:-}" != "--no-download" ]]; then
     echo "==> Font: JetBrainsMono Nerd Font"
     if fc-list | grep -qi 'JetBrainsMono Nerd Font'; then
@@ -64,6 +84,33 @@ if [[ "${1:-}" != "--no-download" ]]; then
         rm -rf "$tmp"
         fc-cache -f >/dev/null
         echo "   installed to ~/.local/share/fonts/JetBrainsMono"
+    fi
+
+    echo "==> Icons: Fluent-forest-dark (Dolphin in the green theme)"
+    icons="$HOME/.local/share/icons"
+    if [[ -d "$icons/Fluent-forest-dark" ]]; then
+        echo "   already installed"
+    else
+        # Fluent's green variant with the folders recolored to the forest sage
+        tmp="$(mktemp -d)"
+        git clone --depth 1 -q https://github.com/vinceliuice/Fluent-icon-theme "$tmp/fluent"
+        (cd "$tmp/fluent" && ./install.sh -d "$tmp/out" green >/dev/null)
+        mkdir -p "$icons"
+        [[ -d "$icons/.Fluent-base" ]] || cp -a "$tmp/out/.Fluent-base" "$icons/"
+        for v in "" -dark; do
+            cp -a "$tmp/out/Fluent-green$v" "$icons/Fluent-forest$v"
+            sed -i "s/^Name=Fluent green/Name=Fluent forest/" "$icons/Fluent-forest$v/index.theme"
+        done
+        # the dark variant links into ../Fluent-green; point it at ../Fluent-forest
+        find "$icons/Fluent-forest-dark" -maxdepth 1 -type l | while read -r l; do
+            t=$(readlink "$l")
+            [[ $t == ../Fluent-green/* ]] && ln -sfn "../Fluent-forest/${t#../Fluent-green/}" "$l"
+        done
+        find "$icons/Fluent-forest" "$icons/Fluent-forest-dark" -type f -name '*.svg' \
+            -exec sed -i 's/#67cb6b/#6b9080/gI' {} +
+        rm -f "$icons"/Fluent-forest*/icon-theme.cache
+        rm -rf "$tmp"
+        echo "   installed to ~/.local/share/icons/Fluent-forest-dark"
     fi
 
     echo "==> GTK theme: Orchis-Grey-Dark"

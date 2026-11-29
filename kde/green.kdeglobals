@@ -1,11 +1,11 @@
+# Win11Forest (the Plasma forest scheme) + Fluent forest icons
+
 [ColorEffects:Disabled]
-ChangeSelectionColor=
 Color=40,43,41
 ColorAmount=0
 ColorEffect=0
 ContrastAmount=0.65
 ContrastEffect=1
-Enable=
 IntensityAmount=0.1
 IntensityEffect=2
 
@@ -23,9 +23,9 @@ IntensityEffect=0
 [Colors:Button]
 BackgroundAlternate=52,56,54
 BackgroundNormal=46,50,48
-DecorationFocus=120,179,146
-DecorationHover=120,179,146
-ForegroundActive=120,179,146
+DecorationFocus=127,156,140
+DecorationHover=127,156,140
+ForegroundActive=127,156,140
 ForegroundInactive=158,165,161
 ForegroundLink=132,198,162
 ForegroundNegative=237,112,112
@@ -37,9 +37,9 @@ ForegroundVisited=170,150,210
 [Colors:Complementary]
 BackgroundAlternate=30,33,31
 BackgroundNormal=24,27,25
-DecorationFocus=120,179,146
-DecorationHover=120,179,146
-ForegroundActive=120,179,146
+DecorationFocus=127,156,140
+DecorationHover=127,156,140
+ForegroundActive=127,156,140
 ForegroundInactive=158,165,161
 ForegroundLink=132,198,162
 ForegroundNegative=237,112,112
@@ -51,9 +51,9 @@ ForegroundVisited=170,150,210
 [Colors:Header]
 BackgroundAlternate=28,31,29
 BackgroundNormal=34,37,35
-DecorationFocus=120,179,146
-DecorationHover=120,179,146
-ForegroundActive=120,179,146
+DecorationFocus=127,156,140
+DecorationHover=127,156,140
+ForegroundActive=127,156,140
 ForegroundInactive=158,165,161
 ForegroundLink=132,198,162
 ForegroundNegative=237,112,112
@@ -65,9 +65,9 @@ ForegroundVisited=170,150,210
 [Colors:Header][Inactive]
 BackgroundAlternate=28,31,29
 BackgroundNormal=30,33,31
-DecorationFocus=120,179,146
-DecorationHover=120,179,146
-ForegroundActive=120,179,146
+DecorationFocus=127,156,140
+DecorationHover=127,156,140
+ForegroundActive=127,156,140
 ForegroundInactive=158,165,161
 ForegroundLink=132,198,162
 ForegroundNegative=237,112,112
@@ -78,9 +78,9 @@ ForegroundVisited=170,150,210
 
 [Colors:Selection]
 BackgroundAlternate=98,150,122
-BackgroundNormal=120,179,146
-DecorationFocus=120,179,146
-DecorationHover=120,179,146
+BackgroundNormal=127,156,140
+DecorationFocus=127,156,140
+DecorationHover=127,156,140
 ForegroundActive=16,22,19
 ForegroundInactive=40,52,46
 ForegroundLink=16,60,40
@@ -93,9 +93,9 @@ ForegroundVisited=60,40,100
 [Colors:Tooltip]
 BackgroundAlternate=36,39,37
 BackgroundNormal=40,44,42
-DecorationFocus=120,179,146
-DecorationHover=120,179,146
-ForegroundActive=120,179,146
+DecorationFocus=127,156,140
+DecorationHover=127,156,140
+ForegroundActive=127,156,140
 ForegroundInactive=158,165,161
 ForegroundLink=132,198,162
 ForegroundNegative=237,112,112
@@ -107,9 +107,9 @@ ForegroundVisited=170,150,210
 [Colors:View]
 BackgroundAlternate=33,36,34
 BackgroundNormal=27,30,28
-DecorationFocus=120,179,146
-DecorationHover=120,179,146
-ForegroundActive=120,179,146
+DecorationFocus=127,156,140
+DecorationHover=127,156,140
+ForegroundActive=127,156,140
 ForegroundInactive=158,165,161
 ForegroundLink=132,198,162
 ForegroundNegative=237,112,112
@@ -121,9 +121,9 @@ ForegroundVisited=170,150,210
 [Colors:Window]
 BackgroundAlternate=36,39,37
 BackgroundNormal=32,35,33
-DecorationFocus=120,179,146
-DecorationHover=120,179,146
-ForegroundActive=120,179,146
+DecorationFocus=127,156,140
+DecorationHover=127,156,140
+ForegroundActive=127,156,140
 ForegroundInactive=158,165,161
 ForegroundLink=132,198,162
 ForegroundNegative=237,112,112
@@ -141,4 +141,4 @@ inactiveBlend=158,165,161
 inactiveForeground=158,165,161
 
 [Icons]
-Theme=Papirus-Dark
+Theme=Fluent-forest-dark
