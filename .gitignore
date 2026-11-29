@@ -1,0 +1,7 @@
+*.bak-*
+*.bak
+*.swp
+.theme
+backup-menus/
+wallpaper/*
+!wallpaper/underwater.png

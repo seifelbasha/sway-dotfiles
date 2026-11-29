@@ -1,0 +1,16 @@
+#!/bin/sh
+if pgrep -x wf-recorder >/dev/null; then
+    pkill -INT -x wf-recorder
+    notify-send "Recording saved"
+    exit
+fi
+
+file=~/Videos/rec-$(date +%F-%H%M%S).mp4
+
+if [ "$1" = "audio" ]; then
+    notify-send "Recording started (with audio)"
+    wf-recorder -a -f "$file"
+else
+    notify-send "Recording started"
+    wf-recorder -f "$file"
+fi

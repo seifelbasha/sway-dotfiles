@@ -1,0 +1,178 @@
+#!/bin/bash
+# ~/.config/sway/scripts/waybar-network
+# Rofi Wi-Fi menu: scan, connect (saved / open / secured), hidden networks,
+# disconnect, forget, toggle radio. Clicking the bar module again closes it.
+
+. "$(dirname "$(readlink -f "$0")")/menu-lib.sh"
+IFACE=$(nmcli -t -f DEVICE,TYPE device | awk -F: '$2=="wifi"{print $1; exit}')
+toggle_close
+
+notify() { notify-send -a "Wi-Fi" -i network-wireless "Wi-Fi" "$1"; }
+fail()   { notify-send -a "Wi-Fi" -u critical -i network-wireless-offline "Wi-Fi" "$1"; }
+
+signal_icon() {
+    local s=$1
+    if   (( s >= 80 )); then echo "󰤨"
+    elif (( s >= 60 )); then echo "󰤥"
+    elif (( s >= 40 )); then echo "󰤢"
+    elif (( s >= 20 )); then echo "󰤟"
+    else                     echo "󰤯"; fi
+}
+
+# Saved Wi-Fi profiles by name (NetworkManager names a profile after its SSID), one nmcli call
+declare -A saved_names
+load_saved() {
+    local uuid type name
+    while IFS=: read -r uuid type name; do
+        [[ $type == 802-11-wireless ]] && saved_names[$name]=$uuid
+    done < <(nmcli -t -f UUID,TYPE,NAME connection show 2>/dev/null)
+}
+saved_profile() { echo "${saved_names[$1]}"; }
+
+connect_with_password() {
+    local ssid="$1" pw
+    pw=$(ask "󰌾" "Password for <b>$(escape "$ssid")</b>" "Password" -password) || return
+    [[ -z "$pw" ]] && return
+    if nmcli --wait 20 device wifi connect "$ssid" password "$pw" ${IFACE:+ifname "$IFACE"} >/dev/null 2>&1; then
+        notify "Connected to $ssid"
+    else
+        # don't leave a broken profile behind
+        nmcli connection delete id "$ssid" >/dev/null 2>&1
+        fail "Couldn't connect to $ssid — wrong password?"
+    fi
+}
+
+connect_network() {
+    local ssid="$1" security="$2" profile
+    profile=$(saved_profile "$ssid")
+    if [[ -n "$profile" ]]; then
+        notify "Connecting to $ssid…"
+        nmcli --wait 20 connection up uuid "$profile" >/dev/null 2>&1 \
+            && { notify "Connected to $ssid"; return; }
+        # Saved credentials failed — ask for a new password
+        nmcli connection delete uuid "$profile" >/dev/null 2>&1
+        connect_with_password "$ssid"
+    elif [[ -z "$security" || "$security" == "--" ]]; then
+        nmcli --wait 20 device wifi connect "$ssid" ${IFACE:+ifname "$IFACE"} >/dev/null 2>&1 \
+            && notify "Connected to $ssid" || fail "Couldn't connect to $ssid"
+    else
+        connect_with_password "$ssid"
+    fi
+}
+
+connect_hidden() {
+    local ssid sec pw name
+    ssid=$(ask "󰈈" "Connect to a <b>hidden network</b>" "Network name (SSID)") || return
+    [[ -z "$ssid" ]] && return
+
+    sec=$(printf '%s\n' "󰌾  WPA / WPA2 Personal" "󰌾  WPA3 Personal" "󰌿  None (open)" |
+          menu "Security" "Security for <b>$(escape "$ssid")</b>") || return
+
+    local args=()
+    case "$sec" in
+        0|1)
+            pw=$(ask "󰌾" "Password for <b>$(escape "$ssid")</b>" "Password" -password) || return
+            [[ -z "$pw" ]] && return
+            [[ "$sec" == 0 ]] && args=(wifi-sec.key-mgmt wpa-psk) || args=(wifi-sec.key-mgmt sae)
+            args+=(wifi-sec.psk "$pw") ;;
+        2) ;;
+        *) return ;;
+    esac
+
+    name="$ssid"
+    nmcli connection delete id "$name" >/dev/null 2>&1   # replace any old profile with this name
+    if ! nmcli connection add type wifi con-name "$name" ${IFACE:+ifname "$IFACE"} \
+            ssid "$ssid" 802-11-wireless.hidden yes "${args[@]}" >/dev/null 2>&1; then
+        fail "Couldn't create profile for $ssid"; return
+    fi
+
+    notify "Connecting to hidden network $ssid…"
+    if nmcli --wait 30 connection up id "$name" >/dev/null 2>&1; then
+        notify "Connected to $ssid"
+    else
+        nmcli connection delete id "$name" >/dev/null 2>&1
+        fail "Couldn't connect to hidden network $ssid"
+    fi
+}
+
+# Submenu for the network you're already on
+manage_current() {
+    local ssid="$1" profile choice
+    profile=$(nmcli -t -f NAME,DEVICE connection show --active | awk -F: -v d="$IFACE" '$NF==d{sub(/:[^:]*$/,""); gsub(/\\:/,":"); print; exit}')
+    local ip; ip=$(nmcli -g IP4.ADDRESS device show "$IFACE" 2>/dev/null | head -1)
+    choice=$(printf '%s\n' "󰖪  Disconnect" "󰆴  Forget network" "󰁍  Back" |
+             menu "$(escape "$ssid")" "Connected · ${ip:-no IP}") || return
+    case "$choice" in
+        0) nmcli connection down id "$profile" >/dev/null 2>&1 && notify "Disconnected from $ssid" ;;
+        1) nmcli connection delete id "$profile" >/dev/null 2>&1 && notify "Forgot $ssid" ;;
+        2) main ;;
+    esac
+}
+
+main() {
+    if [[ "$(nmcli radio wifi)" == "disabled" ]]; then
+        local c
+        c=$(printf '%s\n' "󰖩  Turn Wi-Fi on" | menu "Wi-Fi" "Wi-Fi is <b>off</b>") || return
+        [[ "$c" == 0 ]] && nmcli radio wifi on && notify "Wi-Fi on — scanning…" && sleep 3 && main
+        return
+    fi
+
+    # Collect networks: dedupe by SSID keeping strongest, current one first
+    declare -A best_sig best_sec
+    local current="" inuse sig sec ssid
+    while IFS=: read -r inuse sig sec ssid; do
+        ssid=${ssid//\\:/:}; ssid=${ssid//\\\\/\\}
+        [[ -z "$ssid" ]] && continue
+        [[ "$inuse" == "*" ]] && current="$ssid"
+        if [[ -z "${best_sig[$ssid]}" || $sig -gt ${best_sig[$ssid]} ]]; then
+            best_sig[$ssid]=$sig; best_sec[$ssid]=$sec
+        fi
+    done < <(nmcli -t -f IN-USE,SIGNAL,SECURITY,SSID device wifi list --rescan no 2>/dev/null)
+    # refresh the scan in the background for next time
+    nmcli device wifi rescan >/dev/null 2>&1 &
+
+    mapfile -t ordered < <(for s in "${!best_sig[@]}"; do printf '%s\t%s\n' "${best_sig[$s]}" "$s"; done |
+                           sort -t$'\t' -k1,1nr | cut -f2-)
+
+    # Build rows + parallel action list
+    local rows=() actions=() active_idx=""
+    if [[ -n "$current" ]]; then
+        rows+=("$(signal_icon "${best_sig[$current]}")  <b>$(escape "$current")</b>   $(dim "connected · ${best_sig[$current]}%")")
+        actions+=("current")
+        active_idx=0
+    fi
+    for s in "${ordered[@]}"; do
+        [[ "$s" == "$current" ]] && continue
+        local lock="󰌿" sv=""
+        [[ -n "${best_sec[$s]}" && "${best_sec[$s]}" != "--" ]] && lock="󰌾"
+        [[ -n "${saved_names[$s]+x}" ]] && sv=" · saved"
+        rows+=("$(signal_icon "${best_sig[$s]}")  $(escape "$s")   $(dim "$lock ${best_sig[$s]}%$sv")")
+        actions+=("net:$s")
+    done
+    rows+=("󰈈  Connect to hidden network…");  actions+=("hidden")
+    rows+=("󰑐  Rescan");                       actions+=("rescan")
+    rows+=("󰖪  Turn Wi-Fi off");               actions+=("off")
+
+    local mesg
+    if [[ -n "$current" ]]; then
+        mesg="󰖩  <b>$(escape "$current")</b>   $(dim "connected")"
+    else
+        mesg="󰖪  Not connected   $(dim "${#ordered[@]} networks found")"
+    fi
+
+    local idx
+    idx=$(printf '%s\n' "${rows[@]}" |
+          menu "󰖩 " "$mesg" ${active_idx:+-a "$active_idx"}) || return
+    [[ -z "$idx" ]] && return
+
+    case "${actions[$idx]}" in
+        current) manage_current "$current" ;;
+        hidden)  connect_hidden ;;
+        rescan)  notify "Scanning…"; nmcli device wifi rescan >/dev/null 2>&1; sleep 2; main ;;
+        off)     nmcli radio wifi off && notify "Wi-Fi off" ;;
+        net:*)   ssid="${actions[$idx]#net:}"; connect_network "$ssid" "${best_sec[$ssid]}" ;;
+    esac
+}
+
+load_saved
+main &

@@ -1,0 +1,157 @@
+#!/bin/bash
+# ~/.config/sway/scripts/waybar-bluetooth
+#   waybar-bluetooth            rofi menu (paired devices, scan, power)
+#   waybar-bluetooth --toggle   power on/off (right click)
+# The bar icon itself is waybar's built-in "bluetooth" module.
+
+ADAPTER=/org/bluez/hci0
+
+powered() {
+    [[ $(busctl get-property org.bluez "$ADAPTER" org.bluez.Adapter1 Powered 2>/dev/null) == "b true" ]]
+}
+set_power() { bluetoothctl power "$1" >/dev/null 2>&1; }
+
+if [[ "$1" == "--toggle" ]]; then
+    if powered; then set_power off; else set_power on; fi
+    exit 0
+fi
+
+. "$(dirname "$(readlink -f "$0")")/menu-lib.sh"
+toggle_close
+note_bt() { note "Bluetooth" "$1"; }
+
+# All known devices in ONE D-Bus call. Prints one line per device:
+#   mac<TAB>name<TAB>paired(0/1)<TAB>connected(0/1)<TAB>icon<TAB>battery<TAB>rssi
+# "named" devices only (skips nameless BLE beacons that only have a MAC).
+list_devices() {
+    python3 -I -c '
+import re
+from gi.repository import Gio, GLib
+try:
+    bus = Gio.bus_get_sync(Gio.BusType.SYSTEM)
+    objs = bus.call_sync("org.bluez", "/", "org.freedesktop.DBus.ObjectManager",
+                         "GetManagedObjects", None, None, 0, 2000, None).unpack()[0]
+except GLib.Error:
+    raise SystemExit
+for ifaces in objs.values():
+    d = ifaces.get("org.bluez.Device1")
+    if not d:
+        continue
+    name = d.get("Alias") or d.get("Name") or ""
+    if not name or re.fullmatch(r"([0-9A-F]{2}[-:]){5}[0-9A-F]{2}", name, re.I):
+        continue
+    batt = ifaces.get("org.bluez.Battery1", {}).get("Percentage", "")
+    print("\t".join(map(str, [d.get("Address", ""), name.replace("\t", " "),
+          int(d.get("Paired", False)), int(d.get("Connected", False)),
+          d.get("Icon", ""), batt, d.get("RSSI", -999)])))
+'
+}
+
+
+device_icon() {
+    case "$1" in
+        audio-headphones|audio-headset) echo "󰋋" ;;
+        audio-card|audio-speakers)      echo "󰓃" ;;
+        input-keyboard)                 echo "󰌌" ;;
+        input-mouse)                    echo "󰍽" ;;
+        input-gaming)                   echo "󰊴" ;;
+        phone)                          echo "󰏲" ;;
+        computer)                       echo "󰟀" ;;
+        *)                              echo "󰂯" ;;
+    esac
+}
+
+connect() {  # connect <mac> <name> <paired>
+    note_bt "Connecting to $2…"
+    if [[ "$3" != 1 ]]; then
+        bluetoothctl --timeout 20 pair "$1" >/dev/null 2>&1
+        bluetoothctl trust "$1" >/dev/null 2>&1
+    fi
+    if bluetoothctl --timeout 15 connect "$1" >/dev/null 2>&1; then
+        note_bt "Connected to $2"
+    else
+        notify-send -u critical -a Bluetooth "Bluetooth" "Couldn't connect to $2"
+    fi
+}
+
+device_menu() {  # device_menu <mac> <name> <paired> <connected> <icon> <battery>
+    local mac=$1 name=$2 paired=$3 conn=$4 rows=() acts=() c state
+    if [[ $conn == 1 ]]; then rows+=("󰂲  Disconnect"); acts+=(disconnect); state="connected"
+    else                      rows+=("󰂱  Connect");    acts+=(connect);    state="not connected"; fi
+    [[ $paired == 1 ]] && { rows+=("󰆴  Forget device"); acts+=(remove); }
+    rows+=("󰁍  Back"); acts+=(back)
+
+    c=$(printf '%s\n' "${rows[@]}" | menu "Bluetooth" \
+        "$(device_icon "$5")  <b>$(escape "$name")</b>   $(dim "$state${6:+ · 󰥉 $6%}")" \
+        -theme-str "inputbar { enabled: false; }") || return
+    case "${acts[$c]}" in
+        connect)    connect "$mac" "$name" "$paired" ;;
+        disconnect) bluetoothctl disconnect "$mac" >/dev/null 2>&1 && note_bt "Disconnected $name" ;;
+        remove)     confirm "Forget <b>$(escape "$name")</b>?" &&
+                        bluetoothctl remove "$mac" >/dev/null 2>&1 && note_bt "Forgot $name" ;;
+        back)       main ;;
+    esac
+}
+
+scan_menu() {
+    note_bt "Scanning for 8 seconds…"
+    # bluetoothctl stops its own discovery when it exits
+    bluetoothctl --timeout 8 scan on >/dev/null 2>&1
+
+    local lines=() rows=() l mac name paired conn icon batt rssi c
+    mapfile -t lines < <(list_devices | awk -F'\t' '$3==0' | sort -t$'\t' -k7,7nr)
+    if (( ${#lines[@]} == 0 )); then
+        c=$(printf '%s\n' "󰑐  Scan again" "󰁍  Back" | menu "Bluetooth" "No new devices found" \
+            -theme-str "inputbar { enabled: false; }") || return
+        [[ $c == 0 ]] && scan_menu || main
+        return
+    fi
+    for l in "${lines[@]}"; do
+        IFS=$'\t' read -r mac name paired conn icon batt rssi <<<"$l"
+        rows+=("$(device_icon "$icon")  $(escape "$name")   $(dim "new")")
+    done
+    rows+=("󰁍  Back")
+    c=$(printf '%s\n' "${rows[@]}" | menu "Bluetooth" "Pick a device to pair") || return
+    (( c == ${#lines[@]} )) && { main; return; }
+    IFS=$'\t' read -r mac name paired conn icon batt rssi <<<"${lines[$c]}"
+    connect "$mac" "$name" 0
+}
+
+main() {
+    local c
+    if ! powered; then
+        c=$(printf '%s\n' "󰂯  Turn Bluetooth on" | menu "Bluetooth" "Bluetooth is <b>off</b>" \
+            -theme-str "inputbar { enabled: false; }") || return
+        [[ $c == 0 ]] && set_power on && sleep 1 && main
+        return
+    fi
+
+    # paired devices only, connected ones first
+    local lines=() rows=() l mac name paired conn icon batt rssi n_conn=0 mesg
+    mapfile -t lines < <(list_devices | awk -F'\t' '$3==1' | sort -t$'\t' -k4,4nr -k2,2f)
+    for l in "${lines[@]}"; do
+        IFS=$'\t' read -r mac name paired conn icon batt rssi <<<"$l"
+        if [[ $conn == 1 ]]; then
+            ((n_conn++))
+            rows+=("$(device_icon "$icon")  <b>$(escape "$name")</b>   $(dim "connected${batt:+ · $batt%}")")
+        else
+            rows+=("$(device_icon "$icon")  $(escape "$name")")
+        fi
+    done
+    rows+=("󰑐  Scan for new devices…" "󰂲  Turn Bluetooth off")
+
+    if (( n_conn )); then mesg="󰂱  <b>$n_conn connected</b>"
+    else                  mesg="󰂯  On   $(dim "no devices connected")"; fi
+
+    c=$(printf '%s\n' "${rows[@]}" | menu "󰂯 " "$mesg" -theme-str "inputbar { enabled: false; }") || return
+    if (( c < ${#lines[@]} )); then
+        IFS=$'\t' read -r mac name paired conn icon batt rssi <<<"${lines[$c]}"
+        device_menu "$mac" "$name" "$paired" "$conn" "$icon" "$batt"
+    elif (( c == ${#lines[@]} )); then
+        scan_menu
+    else
+        set_power off && note_bt "Bluetooth off"
+    fi
+}
+
+main &

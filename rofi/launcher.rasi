@@ -1,0 +1,11 @@
+/* Centered menus: app launcher, clipboard, layout picker */
+@import "shared.rasi"
+
+window {
+    location: center;
+    anchor: center;
+    width: 560px;
+}
+
+entry { placeholder: "Search…"; }
+listview { lines: 10; fixed-height: true; }

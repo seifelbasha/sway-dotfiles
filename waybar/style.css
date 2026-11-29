@@ -1,0 +1,116 @@
+/* Palette (same as sway/rofi/swaync)
+ *   bg      #00141d   bg-alt  #021f2b
+ *   accent  #3d8fb8   cyan    #9cc4d8
+ *   fg      #ffffff   red     #ff6b6b   green #2dcc36   yellow #e6e600
+ */
+
+* {
+    border: none;
+    border-radius: 0;
+    font-family: "JetBrainsMono Nerd Font Propo", sans-serif;
+    font-size: 13px;
+    min-height: 0;
+}
+
+window#waybar {
+    background: transparent;
+    color: #ffffff;
+}
+
+tooltip {
+    background: #00141d;
+    border: 1px solid #3d8fb8;
+    border-radius: 8px;
+}
+tooltip label { color: #ffffff; }
+
+/* ---- module groups: floating pills ---- */
+.modules-left,
+.modules-center,
+.modules-right {
+    background: rgba(0, 20, 29, 0.88);
+    border: 1px solid rgba(61, 143, 184, 0.35);
+    border-radius: 14px;
+    margin: 0 6px 4px 6px;
+    padding: 0 4px;
+}
+
+/* ---- workspaces ---- */
+#workspaces button {
+    padding: 0 8px;
+    color: #9cc4d8;
+    background: transparent;
+    border-radius: 10px;
+    margin: 3px 1px;
+}
+#workspaces button:hover {
+    background: rgba(61, 143, 184, 0.25);
+    box-shadow: none;
+}
+#workspaces button.focused {
+    background: #3d8fb8;
+    color: #00141d;
+}
+#workspaces button.urgent {
+    background: #ff6b6b;
+    color: #00141d;
+}
+
+#mode {
+    color: #ff6b6b;
+    font-weight: bold;
+    padding: 0 10px;
+}
+
+/* ---- taskbar ---- */
+#taskbar button {
+    padding: 0 6px;
+    background: transparent;
+    border-radius: 10px;
+    margin: 3px 1px;
+}
+#taskbar button:hover  { background: rgba(61, 143, 184, 0.25); }
+#taskbar button.active { background: #021f2b; border-bottom: 2px solid #3d8fb8; }
+
+/* ---- generic module padding ---- */
+#clock,
+#idle_inhibitor,
+#custom-nightlight,
+#network,
+#bluetooth,
+#battery,
+#pulseaudio,
+#custom-notifications,
+#scratchpad {
+    padding: 0 10px;
+    color: #ffffff;
+}
+
+#clock { color: #9cc4d8; font-weight: bold; }
+
+#custom-power {
+    background: #3d8fb8;
+    color: #00141d;
+    border-radius: 10px;
+    margin: 3px 2px 3px 6px;
+    padding: 0 10px 0 9px;
+}
+#custom-power:hover { background: #9cc4d8; }
+
+/* ---- states ---- */
+#idle_inhibitor.activated { color: #2dcc36; }
+#network.disconnected     { color: #ff6b6b; }
+#network.ethernet         { color: #2dcc36; }
+#scratchpad               { color: #9cc4d8; }
+
+
+/* ---- night light ---- */
+#custom-nightlight.on  { color: #ffc107; }
+#custom-nightlight.off { color: #8396a1; }
+
+/* ---- battery / bluetooth / sound states ---- */
+#battery.warning:not(.charging)  { color: #e6e600; }
+#battery.critical:not(.charging) { color: #ff6b6b; }
+#bluetooth.off,
+#bluetooth.disabled              { color: #8396a1; }
+#pulseaudio.muted                { color: #8396a1; }

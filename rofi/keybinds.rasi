@@ -1,0 +1,19 @@
+/* Keybinding cheat sheet (Super+/) */
+@import "shared.rasi"
+
+window {
+    location: center;
+    anchor: center;
+    width: 900px;
+    padding: 16px;
+}
+
+entry { placeholder: "Search keybindings…"; }
+
+listview {
+    lines: 16;
+    fixed-height: true;
+    spacing: 0px;
+}
+
+element { padding: 5px 12px; }

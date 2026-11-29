@@ -1,0 +1,14 @@
+# Apps the keybinds open. Skip any you don't use (the key just does nothing).
+# Install:  sudo apt install $(sed 's/#.*//' ~/.config/sway/packages-optional.txt | xargs)
+
+neovim            # Super+V
+gnome-calculator  # Super+C
+firefox-esr       # Super+Shift+B
+gimp              # Super+G
+obs-studio        # Super+O
+mpv               # floating video player rule
+
+# Not in Debian's repos, install from the vendor if you want them:
+#   Brave   (Super+B, Super+W)  https://brave.com/linux/
+#   Discord (Super+D)           https://discord.com/download  (.deb)
+#   WezTerm (alt terminal)      https://wezterm.org/install/linux.html

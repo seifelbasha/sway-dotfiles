@@ -1,0 +1,39 @@
+#!/bin/bash
+# Run a KDE app (dolphin, ark, ...) under sway with sway's colors + icons,
+# without touching Plasma's own settings.
+#
+#   kde-app dolphin [args...]
+#
+# KDE apps read colors/icons from ~/.config/kdeglobals, which Plasma owns.
+# This builds a private config dir where every entry is a symlink to the real
+# ~/.config (so app settings still save normally) except kdeglobals, which is
+# the real one with the color/icon groups taken from sway/kde/<theme>.kdeglobals.
+
+sway="$HOME/.config/sway"
+real="${XDG_CONFIG_HOME:-$HOME/.config}"
+overlay="$HOME/.local/state/sway-kde/config"
+theme=$(cat "$sway/.theme" 2>/dev/null || echo blue)
+colors="$sway/kde/$theme.kdeglobals"
+
+mkdir -p "$overlay"
+
+# link everything from the real config dir (except kdeglobals)
+for f in "$real"/* "$real"/.[!.]*; do
+    [[ -e $f || -L $f ]] || continue
+    name=${f##*/}
+    [[ $name == kdeglobals ]] && continue
+    [[ -L $overlay/$name ]] || ln -sfn "$f" "$overlay/$name"
+done
+# drop links whose target is gone
+find "$overlay" -maxdepth 1 -xtype l -delete
+
+# kdeglobals = Plasma's, minus its colors/icons, plus sway's
+{
+    awk '/^\[/{skip = ($0 ~ /^\[(ColorEffects:|Colors:|WM\]|Icons\])/)} !skip' "$real/kdeglobals" 2>/dev/null
+    echo
+    cat "$colors"
+} > "$overlay/kdeglobals"
+
+export XDG_CONFIG_HOME="$overlay"
+export XDG_CURRENT_DESKTOP=KDE
+exec "$@"

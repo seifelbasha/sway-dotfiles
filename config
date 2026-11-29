@@ -1,0 +1,237 @@
+# ~/.config/sway/config
+
+### Variables
+set $config_dir ~/.config/sway
+set $scripts    $config_dir/scripts
+set $mod   Mod4
+set $left  h
+set $down  j
+set $up    k
+set $right l
+set $term  foot
+set $lock  gtklock -d
+set $menu  rofi -show drun -theme $config_dir/rofi/launcher.rasi
+
+### Theme (shared palette: rofi, waybar, swaync, gtklock and foot use the same colors)
+set $bg     #00141d
+set $bg_alt #021f2b
+set $fg     #ffffff
+set $gray   #1a1a1a
+set $cyan   #9cc4d8
+set $accent #3d8fb8
+set $blue   #6a9fcc
+set $red    #ff6b6b
+
+font pango:JetBrainsMono Nerd Font 10
+
+### Output
+output * bg $config_dir/wallpaper/underwater.png fill
+# output HDMI-A-1 resolution 1920x1080 position 1920,0
+
+### Idle / lock
+# Lock after 10 min, screen off after 15 min, lock before suspend
+exec swayidle -w \
+    timeout 600 '$lock' \
+    timeout 900 'swaymsg "output * power off"' \
+        resume 'swaymsg "output * power on"' \
+    before-sleep '$lock'
+
+### Input
+input type:touchpad {
+    dwt enabled
+    tap enabled
+    natural_scroll enabled
+    middle_emulation enabled
+}
+
+input type:keyboard {
+    xkb_layout us,ara
+    xkb_options grp:alt_shift_toggle,caps:escape
+    xkb_numlock enabled
+    repeat_delay 300
+    repeat_rate 50
+}
+
+### Key bindings
+# Basics
+bindsym $mod+Return exec $term
+bindsym $mod+q kill
+bindsym $mod+space exec $menu
+bindsym $mod+Shift+r reload
+bindsym $mod+Shift+x exec swaynag -t warning -m 'Exit sway?' -B 'Yes' 'swaymsg exit'
+bindsym $mod+x exec $lock
+bindsym $mod+Shift+q exec $scripts/waybar-power
+bindsym $mod+slash exec $scripts/help
+bindsym $mod+Shift+t exec $scripts/theme toggle
+floating_modifier $mod normal
+
+# Focus
+bindsym $mod+$left focus left
+bindsym $mod+$down focus down
+bindsym $mod+$up focus up
+bindsym $mod+$right focus right
+bindsym $mod+Left focus left
+bindsym $mod+Down focus down
+bindsym $mod+Up focus up
+bindsym $mod+Right focus right
+
+# Move focused window
+bindsym $mod+Shift+$left move left
+bindsym $mod+Shift+$down move down
+bindsym $mod+Shift+$up move up
+bindsym $mod+Shift+$right move right
+bindsym $mod+Shift+Left move left
+bindsym $mod+Shift+Down move down
+bindsym $mod+Shift+Up move up
+bindsym $mod+Shift+Right move right
+
+# Workspaces
+bindsym $mod+1 workspace number 1
+bindsym $mod+2 workspace number 2
+bindsym $mod+3 workspace number 3
+bindsym $mod+4 workspace number 4
+bindsym $mod+5 workspace number 5
+bindsym $mod+6 workspace number 6
+bindsym $mod+7 workspace number 7
+bindsym $mod+8 workspace number 8
+bindsym $mod+9 workspace number 9
+bindsym $mod+0 workspace number 10
+bindsym $mod+minus workspace number 11
+bindsym $mod+equal workspace number 12
+
+bindsym $mod+Shift+1 move container to workspace number 1
+bindsym $mod+Shift+2 move container to workspace number 2
+bindsym $mod+Shift+3 move container to workspace number 3
+bindsym $mod+Shift+4 move container to workspace number 4
+bindsym $mod+Shift+5 move container to workspace number 5
+bindsym $mod+Shift+6 move container to workspace number 6
+bindsym $mod+Shift+7 move container to workspace number 7
+bindsym $mod+Shift+8 move container to workspace number 8
+bindsym $mod+Shift+9 move container to workspace number 9
+bindsym $mod+Shift+0 move container to workspace number 10
+bindsym $mod+Shift+minus move container to workspace number 11
+bindsym $mod+Shift+equal move container to workspace number 12
+
+# Layout
+default_orientation horizontal
+bindsym Ctrl+Shift+1 layout splith; border pixel 2
+bindsym Ctrl+Shift+2 layout splitv; border pixel 2
+bindsym Ctrl+Shift+3 layout tabbed; border normal 2
+bindsym Ctrl+Shift+4 layout stacking; border normal 2
+bindsym Ctrl+Shift+5 layout toggle split; border pixel 2
+bindsym $mod+Shift+p exec $scripts/sway-layout-menu.sh
+bindsym $mod+Shift+f fullscreen
+bindsym $mod+Shift+space floating toggle
+bindsym $mod+a focus parent
+
+# Scratchpad
+bindsym $mod+Shift+s move scratchpad
+bindsym $mod+s scratchpad show
+
+# Resize
+bindsym $mod+Ctrl+$left resize shrink width 10px
+bindsym $mod+Ctrl+$down resize grow height 10px
+bindsym $mod+Ctrl+$up resize shrink height 10px
+bindsym $mod+Ctrl+$right resize grow width 10px
+bindsym $mod+Ctrl+Left resize shrink width 10px
+bindsym $mod+Ctrl+Down resize grow height 10px
+bindsym $mod+Ctrl+Up resize shrink height 10px
+bindsym $mod+Ctrl+Right resize grow width 10px
+
+# Screenshots
+bindsym Print exec grim ~/Screenshots/$(date +%Y-%m-%d_%H-%M-%S).png && notify-send "📸 Screenshot saved to ~/Screenshots"
+bindsym Shift+Print exec grim -g "$(slurp)" - | wl-copy && notify-send "📋 Screenshot copied to clipboard"
+bindsym $mod+Print exec grim -g "$(slurp)" ~/Screenshots/$(date +%Y-%m-%d_%H-%M-%S).png && notify-send "📸 Screenshot saved to ~/Screenshots"
+
+# Screen recording
+bindsym $mod+m exec $scripts/rec-toggle
+bindsym $mod+Shift+m exec $scripts/rec-toggle audio
+
+# Media keys
+bindsym XF86AudioRaiseVolume exec $scripts/changevolume up
+bindsym XF86AudioLowerVolume exec $scripts/changevolume down
+bindsym XF86AudioMute exec $scripts/changevolume mute
+bindsym XF86AudioMicMute exec pactl set-source-mute @DEFAULT_SOURCE@ toggle
+bindsym $mod+F12 exec $scripts/changevolume up
+bindsym $mod+F11 exec $scripts/changevolume down
+bindsym $mod+F10 exec $scripts/changevolume mute
+bindsym XF86MonBrightnessUp exec brightnessctl set +5%
+bindsym XF86MonBrightnessDown exec brightnessctl set 5%-
+bindsym XF86AudioPlay exec playerctl play-pause
+bindsym XF86AudioNext exec playerctl next
+bindsym XF86AudioPrev exec playerctl previous
+
+# Notifications / clipboard / audio
+bindsym $mod+Shift+n exec swaync-client -t
+bindsym $mod+n exec cliphist list | rofi -dmenu -p "Clipboard" -theme $config_dir/rofi/launcher.rasi | cliphist decode | wl-copy
+bindsym $mod+Shift+a exec $term -e pulsemixer
+
+# Applications
+bindsym $mod+v exec $term -e nvim
+bindsym $mod+f exec $scripts/kde-app dolphin
+bindsym $mod+b exec brave-browser
+bindsym $mod+Shift+b exec firefox-esr --private-window
+bindsym $mod+c exec gnome-calculator
+bindsym $mod+d exec discord
+bindsym $mod+w exec /opt/brave.com/brave/brave-browser --profile-directory=Default --app-id=hnpfjngllnobngcgfapefoaidbinmjnm
+bindsym $mod+Ctrl+b exec ~/BurpSuiteCommunity/BurpSuite
+bindsym $mod+g workspace number 9; exec gimp
+bindsym $mod+o workspace number 10; exec obs
+
+### Appearance
+default_border pixel 2
+default_floating_border pixel 2
+titlebar_padding 6 3
+titlebar_border_thickness 1
+gaps inner 4
+gaps outer 2
+smart_gaps off
+
+# class                 border   backgr   text   indicator child_border
+client.focused          $accent  $cyan    $gray  $blue     $accent
+client.focused_inactive $gray    $bg_alt  $fg    $bg       $gray
+client.unfocused        $gray    $bg      $fg    $bg       $gray
+client.urgent           $red     $red     $bg    $red      $red
+
+### Window rules
+for_window [app_id="mpv"] floating enable, move position center
+for_window [app_id="eog"] floating enable, move position center
+for_window [app_id="org.gnome.Calculator"] floating enable, move position center
+for_window [app_id="transmission-gtk"] floating enable, move position center
+for_window [app_id="nwg-look"] floating enable, move position center
+for_window [app_id="pavucontrol"] floating enable, resize set 800 500, move position center
+for_window [app_id="blueman-manager"] floating enable, move position center
+for_window [app_id="xdg-desktop-portal-gtk"] floating enable, resize set 1000 650, move position center
+for_window [app_id="org.kde.ark"] floating enable, move position center
+for_window [title="^(Open|Save|Save As|Choose|Select).*"] floating enable, move position center
+
+for_window [window_role="pop-up"] floating enable
+for_window [window_role="bubble"] floating enable
+for_window [window_role="dialog"] floating enable
+for_window [window_type="dialog"] floating enable
+
+for_window [app_id="dolphin"] opacity 0.92
+
+# Don't idle/lock while something is fullscreen (videos, games)
+for_window [class=".*"] inhibit_idle fullscreen
+for_window [app_id=".*"] inhibit_idle fullscreen
+
+### Workspace assignments
+assign [app_id="discord"] workspace number 8
+assign [class="discord"] workspace number 8
+assign [app_id="gimp"] workspace number 9
+assign [app_id="com.obsproject.Studio"] workspace number 10
+
+### Startup
+# Pass the session env to systemd/D-Bus services (portals, KDE services, etc.)
+exec systemctl --user import-environment DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_MENU_PREFIX
+exec dbus-update-activation-environment --systemd DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_MENU_PREFIX
+
+# Use sway's own GTK theme + icons (KDE Plasma overwrites the shared settings)
+exec_always $scripts/theme restore
+exec_always bash -c "pkill -x autotiling; autotiling --limit 2"
+exec_always bash -c "pkill -x swaync; while pgrep -x swaync >/dev/null; do sleep 0.1; done; swaync -c $config_dir/swaync/config.json -s $config_dir/swaync/style.css"
+exec_always bash -c "pkill -x waybar; pkill -x swaync-client; while pgrep -x waybar >/dev/null; do sleep 0.1; done; waybar"
+exec lxpolkit
+exec wl-paste --watch cliphist store
+exec ~/.config/sway/scripts/nightlight restore

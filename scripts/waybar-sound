@@ -1,0 +1,57 @@
+#!/bin/bash
+# ~/.config/sway/scripts/waybar-sound
+#   waybar-sound            rofi menu
+# The bar icon itself is waybar's built-in "pulseaudio" module.
+
+. "$(dirname "$(readlink -f "$0")")/menu-lib.sh"
+toggle_close
+
+bar() {  # text volume bar, 20 cells
+    local v=$1 n=$(( $1 / 5 )); (( n > 20 )) && n=20
+    printf '%s' "$(printf '█%.0s' $(seq 1 $n))"
+    dim "$(printf '░%.0s' $(seq 1 $((20 - n))))"
+}
+
+output_menu() {
+    local rows=() ids=() def c id name
+    def=$(pamixer --get-default-sink | awk 'NR==2{print $1}')
+    while read -r id _ _ name; do
+        name=${name//\"/}
+        if [[ "$id" == "$def" ]]; then rows+=("󰓃  <b>$(escape "$name")</b>   $(dim "current")")
+        else                           rows+=("󰓃  $(escape "$name")"); fi
+        ids+=("$id")
+    done < <(pamixer --list-sinks | tail -n +2 | sed -E 's/^([0-9]+) "([^"]*)" "([^"]*)" /\1 \2 \3 /')
+    rows+=("󰁍  Back"); ids+=(back)
+    c=$(printf '%s\n' "${rows[@]}" | menu "Output" "Choose output device" -theme-str "inputbar { enabled: false; }") || return
+    [[ "${ids[$c]}" == back ]] && { main; return; }
+    pactl set-default-sink "${ids[$c]}" && note "Sound" "Output switched"
+}
+
+main() {
+    local vol mute mesg rows=() acts=() c
+    vol=$(pamixer --get-volume); mute=$(pamixer --get-mute)
+    if [[ "$mute" == "true" ]]; then mesg="󰝟  <b>Muted</b>   $(dim "$vol%")"
+    else
+        local icon="󰕿"; (( vol >= 30 )) && icon="󰖀"; (( vol >= 70 )) && icon="󰕾"
+        mesg="$icon  $(bar "$vol")  <b>$vol%</b>"
+    fi
+
+    if [[ "$mute" == "true" ]]; then rows+=("󰕾  Unmute"); else rows+=("󰝟  Mute"); fi; acts+=(mute)
+    for p in 100 75 50 25; do rows+=("󰕾  $p%"); acts+=("set:$p"); done
+    rows+=("󰏫  Set volume…");    acts+=(custom)
+    rows+=("󰓃  Output device…"); acts+=(output)
+    rows+=("󰠠  Open mixer");     acts+=(mixer)
+
+    c=$(printf '%s\n' "${rows[@]}" | menu "󰕾 " "$mesg" -theme-str "inputbar { enabled: false; }") || return
+    case "${acts[$c]}" in
+        mute)   pamixer --toggle-mute ;;
+        set:*)  pamixer --unmute --set-volume "${acts[$c]#set:}" ;;
+        custom)
+            local v; v=$(ask "󰕾" "Volume is <b>$vol%</b>" "0–100") || return
+            [[ "$v" =~ ^[0-9]+$ ]] && (( v <= 100 )) && pamixer --unmute --set-volume "$v" ;;
+        output) output_menu ;;
+        mixer)  setsid -f pavucontrol >/dev/null 2>&1 ;;
+    esac
+}
+
+main &

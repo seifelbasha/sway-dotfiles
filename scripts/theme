@@ -1,0 +1,81 @@
+#!/bin/bash
+# Sway color theme switcher: blue (original) <-> green (forest)
+#
+#   theme toggle    switch to the other theme and reload sway
+#   theme blue      switch to blue
+#   theme green     switch to green
+#   theme restore   (run at sway startup) re-apply sway's own GTK/icon settings,
+#                   so KDE Plasma's theme doesn't leak into sway
+#
+# The palette lives directly in the config files. Switching swaps every
+# "blue" color for its "green" twin (or back) in the files below.
+
+dir="$HOME/.config/sway"
+state="$dir/.theme"
+
+# Icons / GTK theme sway uses (independent of what KDE sets)
+gtk_theme="Orchis-Grey-Dark"
+icon_theme="Papirus-Dark"
+cursor_theme="breeze_cursors"
+
+files=(
+    "$dir/config"
+    "$dir/rofi/shared.rasi"
+    "$dir/waybar/style.css"
+    "$dir/swaync/style.css"
+    "$dir/gtklock/style.css"
+    "$dir/foot/foot.ini"
+)
+
+# blue            green
+pairs=(
+    "00141d"        "121a15"         # bg
+    "021f2b"        "1c2620"         # bg_alt
+    "3d8fb8"        "78b392"         # accent
+    "9cc4d8"        "b9e3c9"         # light accent ("cyan")
+    "6a9fcc"        "8fcfa9"         # indicator ("blue")
+    "539bf5"        "5fa47e"
+    "e3f2fd"        "e8f3ec"
+    "6b8a99"        "7c9686"
+    "8396a1"        "8c9b91"
+    "5c6f7a"        "66756b"
+    "d8e4ea"        "dce8e0"
+    "0a4a66"        "2e5a41"         # foot selection
+    "1a2128"        "1c211e"         # foot background (neutral slate)
+    "61, 143, 184"  "120, 179, 146"  # accent as rgba()
+    "0, 20, 29"     "18, 26, 21"     # bg as rgba()
+)
+
+current() { cat "$state" 2>/dev/null || echo blue; }
+
+apply_gtk() {
+    gsettings set org.gnome.desktop.interface gtk-theme    "$gtk_theme"
+    gsettings set org.gnome.desktop.interface icon-theme   "$icon_theme"
+    gsettings set org.gnome.desktop.interface cursor-theme "$cursor_theme"
+    gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark'
+}
+
+switch_to() {
+    local want="$1" from=0 to=1
+    [[ $want == "$(current)" ]] && { notify-send "Theme" "Already $want"; return; }
+    [[ $want == blue ]] && { from=1; to=0; }
+
+    local expr="" i
+    for ((i = 0; i < ${#pairs[@]}; i += 2)); do
+        local a="${pairs[i + from]}" b="${pairs[i + to]}"
+        expr+="s/\Q$a\E/$b/gi;"
+    done
+    perl -pi -e "$expr" "${files[@]}"
+
+    echo "$want" > "$state"
+    apply_gtk
+    swaymsg reload >/dev/null   # also restarts waybar + swaync
+    notify-send "Theme" "Switched to $want (new terminals use it)"
+}
+
+case "${1:-toggle}" in
+    toggle)  [[ $(current) == blue ]] && switch_to green || switch_to blue ;;
+    blue|green) switch_to "$1" ;;
+    restore) apply_gtk ;;
+    *) echo "usage: $(basename "$0") [toggle|blue|green|restore]"; exit 1 ;;
+esac

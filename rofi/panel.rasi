@@ -1,0 +1,10 @@
+/* Bar popups (wifi, sound, bluetooth, battery): small panel above the bar, bottom-right */
+@import "shared.rasi"
+
+window {
+    location: south east;
+    anchor: south east;
+    x-offset: -10px;
+    y-offset: -40px;
+    width: 440px;
+}

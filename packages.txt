@@ -1,0 +1,33 @@
+# Debian 13 (trixie) packages this setup needs. All are in the main Debian repos.
+# Install:  sudo apt install $(sed 's/#.*//' ~/.config/sway/packages.txt | xargs)
+#
+# Not in apt (install.sh fetches the first two for you):
+#   - JetBrainsMono Nerd Font   https://www.nerdfonts.com/font-downloads
+#   - Orchis-Grey-Dark GTK theme https://github.com/vinceliuice/Orchis-theme
+#   - rofi >= 2.0 for native Wayland (optional, see README; Debian's rofi works via XWayland)
+# Apps the keybinds launch are in packages-optional.txt.
+
+# core
+sway swaybg swayidle wlsunset waybar sway-notification-center gtklock autotiling lxpolkit
+xdg-desktop-portal-wlr xdg-desktop-portal-gtk dbus-bin libglib2.0-bin
+
+# launcher / terminal
+rofi foot
+
+# clipboard, screenshots, recording, notifications
+wl-clipboard cliphist grim slurp wf-recorder libnotify-bin
+
+# audio / media / brightness
+pipewire-pulse wireplumber pulseaudio-utils pamixer pulsemixer pavucontrol playerctl brightnessctl
+
+# network / bluetooth / power (used by the waybar scripts)
+network-manager bluez blueman upower power-profiles-daemon
+
+# tools used by the scripts and install.sh
+gawk bsdextrautils perl python3-gi procps util-linux curl unzip git fontconfig
+
+# file manager + file openers (Super+F opens Dolphin)
+dolphin dolphin-plugins kio-extras ark okular gwenview
+
+# themes / icons / cursor
+papirus-icon-theme breeze-cursor-theme gnome-themes-extra qt6ct qt5ct sassc

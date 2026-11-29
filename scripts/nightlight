@@ -1,0 +1,52 @@
+#!/bin/bash
+# ~/.config/sway/scripts/nightlight
+# Night light for waybar, driven by wlsunset.
+#   nightlight --status   JSON for waybar
+#   nightlight toggle     on/off            (left click)
+#   nightlight warmer     -250K             (scroll down)
+#   nightlight cooler     +250K             (scroll up)
+#   nightlight reset      back to 4000K     (right click)
+#   nightlight restore    re-apply saved state (sway startup)
+# When on, the screen is held at one constant temperature.
+
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/nightlight"
+MIN=2500 MAX=6000 STEP=250 DEFAULT=4000
+
+mkdir -p "$(dirname "$STATE")"
+{ read -r MODE TEMP < "$STATE"; } 2>/dev/null
+[[ $MODE == on || $MODE == off ]] || MODE=off
+[[ $TEMP =~ ^[0-9]+$ ]] || TEMP=$DEFAULT
+
+save()  { echo "$MODE $TEMP" > "$STATE"; }
+stop()  { pkill -x wlsunset; }
+start() {
+    stop
+    # low and high one kelvin apart = constant temperature all day
+    setsid -f wlsunset -t "$TEMP" -T "$((TEMP + 1))" -l 0 -L 0 >/dev/null 2>&1
+}
+signal_bar() { pkill -RTMIN+9 waybar; }
+
+case "$1" in
+    --status)
+        if [[ $MODE == on ]]; then
+            printf '{"text":"󰖔 %sK","class":"on","tooltip":"Night light on: %sK\\nClick: off · Scroll: warmer/cooler · Right-click: reset"}\n' "$TEMP" "$TEMP"
+        else
+            printf '{"text":"󰖨","class":"off","tooltip":"Night light off\\nClick: on (%sK)"}\n' "$TEMP"
+        fi
+        exit 0 ;;
+    toggle)
+        if [[ $MODE == on ]]; then MODE=off; stop; else MODE=on; start; fi ;;
+    warmer|cooler)
+        [[ $1 == warmer ]] && TEMP=$((TEMP - STEP)) || TEMP=$((TEMP + STEP))
+        (( TEMP < MIN )) && TEMP=$MIN
+        (( TEMP > MAX )) && TEMP=$MAX
+        MODE=on; start ;;
+    reset)
+        TEMP=$DEFAULT; [[ $MODE == on ]] && start ;;
+    restore)
+        [[ $MODE == on ]] && start ;;
+    *)
+        echo "usage: nightlight --status|toggle|warmer|cooler|reset|restore" >&2; exit 1 ;;
+esac
+save
+signal_bar

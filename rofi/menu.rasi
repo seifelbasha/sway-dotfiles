@@ -1,0 +1,13 @@
+/* Popup menus opened from waybar (Wi-Fi, Bluetooth, Sound, Battery, Power) —
+   sits just above the bar in the bottom-right corner. */
+@import "shared.rasi"
+
+window {
+    location: south east;
+    anchor: south east;
+    x-offset: -10px;
+    y-offset: -40px;
+    width: 440px;
+}
+
+element-icon { enabled: false; }

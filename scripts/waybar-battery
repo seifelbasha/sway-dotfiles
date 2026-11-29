@@ -1,0 +1,60 @@
+#!/bin/bash
+# ~/.config/sway/scripts/waybar-battery
+#   waybar-battery            rofi menu: battery details + power profile
+# The bar icon itself is waybar's built-in "battery" module.
+BAT=$(upower -e | grep battery | head -1)
+
+battery_icon() {  # battery_icon <percent> <state>
+    local n=$1
+    if [[ "$2" == charging || "$2" == fully-charged ]]; then echo "󰂄"
+    elif (( n >= 90 )); then echo "󰁹"
+    elif (( n >= 70 )); then echo "󰂀"
+    elif (( n >= 50 )); then echo "󰁾"
+    elif (( n >= 30 )); then echo "󰁼"
+    elif (( n >= 10 )); then echo "󰁺"
+    else                     echo "󰂃"; fi
+}
+
+. "$(dirname "$(readlink -f "$0")")/menu-lib.sh"
+toggle_close
+
+main() {
+    local info stat time mesg rows=() acts=() c cur
+    if [[ -n "$BAT" ]]; then
+        info=$(upower -i "$BAT")
+        stat=$(awk '/state/{print $2}' <<<"$info")
+        time=$(awk -F': *' '/time to (empty|full)/{print $2; exit}' <<<"$info")
+        local perc num icon
+        perc=$(awk '/percentage/{print $2}' <<<"$info"); num=${perc%\%}; num=${num%.*}
+        icon=$(battery_icon "$num" "$stat")
+        mesg="$icon  <b>$perc</b>   $(dim "$stat${time:+ · $time left}")"
+    else
+        mesg="No battery"
+    fi
+
+    # read the profile over D-Bus (powerprofilesctl takes ~300ms just to start)
+    cur=$(busctl get-property org.freedesktop.UPower.PowerProfiles /org/freedesktop/UPower/PowerProfiles \
+          org.freedesktop.UPower.PowerProfiles ActiveProfile 2>/dev/null | awk -F'"' '{print $2}')
+    if [[ -n "$cur" ]]; then
+        local -A label=( [performance]="󰓅  Performance" [balanced]="󰾅  Balanced" [power-saver]="󰾆  Power saver" )
+        for p in performance balanced power-saver; do
+            if [[ "$p" == "$cur" ]]; then rows+=("${label[$p]}   $(dim "󰄬 active")")
+            else                          rows+=("${label[$p]}"); fi
+            acts+=("prof:$p")
+        done
+    fi
+    rows+=("⏻  Power menu…"); acts+=(power)
+
+    local active=""
+    for c in "${!acts[@]}"; do [[ "${acts[$c]}" == "prof:$cur" ]] && active=$c; done
+
+    c=$(printf '%s\n' "${rows[@]}" | menu "󰁹 " "$mesg" ${active:+-a "$active" -selected-row "$active"} \
+        -theme-str "inputbar { enabled: false; }") || return
+    case "${acts[$c]}" in
+        prof:*) busctl set-property org.freedesktop.UPower.PowerProfiles /org/freedesktop/UPower/PowerProfiles \
+                    org.freedesktop.UPower.PowerProfiles ActiveProfile s "${acts[$c]#prof:}" && note "Battery" "Power profile: ${acts[$c]#prof:}" ;;
+        power)  exec "$(dirname "$(readlink -f "$0")")/waybar-power" ;;
+    esac
+}
+
+main &

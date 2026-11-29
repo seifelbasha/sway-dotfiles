@@ -1,0 +1,140 @@
+{
+    "layer": "top",
+    "position": "bottom",
+    "height": 30,
+    "spacing": 0,
+
+    "modules-left": ["sway/workspaces", "sway/mode", "sway/scratchpad", "wlr/taskbar"],
+    "modules-center": ["clock", "idle_inhibitor", "custom/nightlight"],
+    "modules-right": [
+        "network",
+        "bluetooth",
+        "battery",
+        "pulseaudio",
+        "custom/notifications",
+        "custom/power"
+    ],
+
+    "sway/workspaces": {
+        "disable-scroll": false,
+        "all-outputs": true
+    },
+
+    "sway/mode": {
+        "format": "<span style=\"italic\">{}</span>"
+    },
+
+    "sway/scratchpad": {
+        "format": "{icon} {count}",
+        "show-empty": false,
+        "format-icons": ["", "󰖯"],
+        "tooltip": true,
+        "tooltip-format": "{app}: {title}",
+        "on-click": "swaymsg 'scratchpad show'"
+    },
+
+    "wlr/taskbar": {
+        "format": "{icon}",
+        "icon-size": 16,
+        "tooltip-format": "{title}",
+        "on-click": "activate",
+        "on-click-middle": "close"
+    },
+
+    "clock": {
+        "format": "󰥔  {:%H:%M}",
+        "format-alt": "󰃭  {:%a %d %b  %H:%M}",
+        "tooltip-format": "<tt>{calendar}</tt>",
+        "calendar": {
+            "mode": "month",
+            "format": {
+                "today": "<span color='#3d8fb8'><b><u>{}</u></b></span>"
+            }
+        }
+    },
+
+    "custom/nightlight": {
+        "exec": "~/.config/sway/scripts/nightlight --status",
+        "return-type": "json",
+        "interval": "once",
+        "signal": 9,
+        "on-click": "~/.config/sway/scripts/nightlight toggle",
+        "on-click-right": "~/.config/sway/scripts/nightlight reset",
+        "on-scroll-up": "~/.config/sway/scripts/nightlight cooler",
+        "on-scroll-down": "~/.config/sway/scripts/nightlight warmer"
+    },
+
+    "idle_inhibitor": {
+        "format": "{icon}",
+        "format-icons": { "activated": "󰅶", "deactivated": "󰾪" },
+        "tooltip-format-activated": "Idle inhibitor: ON (screen won't lock)",
+        "tooltip-format-deactivated": "Idle inhibitor: off"
+    },
+
+    "network": {
+        "format-wifi": "󰤨  {essid}",
+        "format-ethernet": "󰈀  wired",
+        "format-disconnected": "󰤭  offline",
+        "tooltip-format-wifi": "{essid} ({signalStrength}%)\n{ipaddr} on {ifname}",
+        "tooltip-format-ethernet": "{ipaddr} on {ifname}",
+        "on-click": "~/.config/sway/scripts/waybar-network"
+    },
+
+    // Built-in modules below update from D-Bus / PulseAudio events (no polling).
+    // Clicking opens the rofi menus in ~/.config/sway/scripts.
+    "bluetooth": {
+        "format": "󰂯",
+        "format-off": "󰂲 off",
+        "format-disabled": "󰂲 off",
+        "format-connected": "󰂱 {device_alias}",
+        "format-no-controller": "",
+        "tooltip-format": "{controller_alias}: {status}",
+        "tooltip-format-connected": "{controller_alias}: {num_connections} connected\n{device_enumerate}",
+        "tooltip-format-enumerate-connected": "{device_alias}",
+        "on-click": "~/.config/sway/scripts/waybar-bluetooth",
+        "on-click-right": "~/.config/sway/scripts/waybar-bluetooth --toggle"
+    },
+
+    "battery": {
+        "format": "{icon} {capacity}%",
+        "format-charging": "󰂄 {capacity}%",
+        "format-plugged": "󰂄 {capacity}%",
+        "format-icons": ["󰂃", "󰁺", "󰁼", "󰁾", "󰂀", "󰁹"],
+        "states": { "warning": 25, "critical": 10 },
+        "tooltip-format": "{timeTo}",
+        "on-click": "~/.config/sway/scripts/waybar-battery"
+    },
+
+    "pulseaudio": {
+        "format": "{icon} {volume}%",
+        "format-muted": "󰝟 muted",
+        "format-icons": { "default": ["󰕿", "󰖀", "󰕾"] },
+        "scroll-step": 5,
+        "max-volume": 100,
+        "tooltip-format": "{desc}",
+        "on-click": "~/.config/sway/scripts/waybar-sound",
+        "on-click-right": "pavucontrol"
+    },
+
+    "custom/notifications": {
+        "exec": "swaync-client -swb",
+        "return-type": "json",
+        "format": "{icon}",
+        "format-icons": {
+            "notification": "󰂚",
+            "none": "󰂜",
+            "dnd-notification": "󰂛",
+            "dnd-none": "󰂛"
+        },
+        "tooltip": false,
+        "on-click": "swaync-client -t -sw",
+        "on-click-right": "swaync-client -d -sw",
+        "escape": true
+    },
+
+    "custom/power": {
+        "format": "⏻",
+        "tooltip": false,
+        "on-click": "~/.config/sway/scripts/waybar-power"
+    }
+}

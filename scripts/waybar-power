@@ -1,0 +1,32 @@
+#!/bin/bash
+# ~/.config/sway/scripts/waybar-power
+#   waybar-power --status   icon for waybar
+#   waybar-power            rofi power menu (shutdown/reboot/logout ask to confirm)
+
+if [[ "$1" == "--status" ]]; then echo "⏻ "; exit 0; fi
+
+. "$(dirname "$(readlink -f "$0")")/menu-lib.sh"
+toggle_close
+
+main() {
+    local up c
+    up=$(uptime -p | sed 's/^up //')
+    c=$(printf '%s\n' \
+        "󰌾  Lock" \
+        "󰤄  Suspend" \
+        "󰍃  Log out" \
+        "󰜉  Reboot" \
+        "⏻  Shut down" |
+        menu "⏻ " "<b>$(escape "$USER")</b>@$(escape "$(hostname)")   $(dim "up $up")" \
+            -theme-str "inputbar { enabled: false; }") || return
+
+    case "$c" in
+        0) gtklock -d ;;
+        1) systemctl suspend ;;
+        2) confirm "Log out of sway?"  && swaymsg exit ;;
+        3) confirm "Reboot now?"       && systemctl reboot ;;
+        4) confirm "Shut down now?"    && systemctl poweroff ;;
+    esac
+}
+
+main &
