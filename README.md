@@ -14,7 +14,7 @@ next to Sway, and you pick the session at the login screen.
 ```sh
 sudo apt update
 sudo apt install git
-git clone <this-repo-url> ~/.config/sway
+git clone https://github.com/seifelbasha/sway-dotfiles.git ~/.config/sway
 sudo apt install $(sed 's/#.*//' ~/.config/sway/packages.txt | xargs)
 ```
 

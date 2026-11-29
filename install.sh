@@ -10,7 +10,7 @@ STAMP="$(date +%Y%m%d-%H%M%S)"
 
 if [[ "$DOT" != "$HOME/.config/sway" ]]; then
     echo "!! Repo must live at ~/.config/sway (it is at $DOT)."
-    echo "   git clone <url> ~/.config/sway"
+    echo "   git clone https://github.com/seifelbasha/sway-dotfiles.git ~/.config/sway"
     exit 1
 fi
 
