@@ -1,7 +1,21 @@
 # sway dotfiles
 
 Sway setup for **Debian 13 (trixie)**: Waybar, rofi, swaync, gtklock, foot and wezterm.
-`Super+Shift+T` switches everything between a blue and a green (forest) theme.
+`Super+Shift+T` switches everything between a blue and a green (forest) theme. The bar,
+borders, menus, notifications, lock screen, terminal, zsh prompt, Dolphin and wallpaper all
+follow.
+
+## What's included
+
+- **Bar** (Waybar, at the bottom): workspaces and open apps, clock with calendar, night
+  light, Wi-Fi, Bluetooth, battery, volume, notifications and power. Click a module to open
+  its menu.
+- **Menus** (rofi): app launcher, Wi-Fi, Bluetooth, sound, battery, power, layout,
+  clipboard history and a searchable keybind list.
+- **Notifications** (swaync): notification center with media controls and Do Not Disturb.
+- **Lock screen** (gtklock), **terminals** (foot, wezterm), **Powerlevel10k prompt colors**.
+- **Extras**: screenshots, screen recording, night light, and KDE apps (Dolphin, Ark)
+  themed to match without touching Plasma's own settings.
 
 ![App launcher](screenshots/1-blue-launcher.png)
 ![Wi-Fi menu and terminal](screenshots/2-blue-wifi-menu.png)
@@ -20,8 +34,10 @@ sudo apt install $(sed 's/#.*//' ~/.config/sway/packages.txt | xargs)
 Then log out, pick **Sway** at the login screen and log in.
 
 - Optional apps the keybinds open: `sudo apt install $(sed 's/#.*//' ~/.config/sway/packages-optional.txt | xargs)`
-- `install.sh` links the configs, installs the Nerd Font and GTK theme, and never deletes
-  anything (files in the way are renamed to `*.bak-<date>`). It's safe to run again.
+- `install.sh` links the configs into `~/.config`, downloads JetBrainsMono Nerd Font and the
+  Orchis-Grey-Dark GTK theme, and turns on dark mode. It never deletes anything (files in the
+  way are renamed to `*.bak-<date>`) and is safe to run again.
+- Brave, Discord and WezTerm aren't in Debian's repos. Links are in `packages-optional.txt`.
 
 ## Change for your machine
 
@@ -43,7 +59,8 @@ the app keybinds near the bottom.
 | Super+N / Super+Shift+N | clipboard / notifications |
 | Super+1…0 | workspaces (add Shift to move the window) |
 | Print / Shift+Print | screenshot full / area |
-| Super+M | screen recording |
+| Super+M / Super+Shift+M | screen recording / with audio |
+| Super+F / Super+B / Super+D | Dolphin / Brave / Discord |
 
 ## Troubleshooting
 
