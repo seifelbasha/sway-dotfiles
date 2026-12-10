@@ -1,14 +1,14 @@
 #!/bin/bash
-# Sway color theme switcher: blue (original) <-> green (forest)
+# Sway color theme switcher: blue (original), green (forest), eclipse (violet)
 #
-#   theme toggle    switch to the other theme and reload sway
+#   theme toggle    cycle blue -> green -> eclipse and reload sway
 #   theme blue      switch to blue
 #   theme green     switch to green
+#   theme eclipse   switch to eclipse
 #   theme restore   (run at sway startup) re-apply sway's own GTK/icon settings,
 #                   so KDE Plasma's theme doesn't leak into sway
 #
-# The palette lives directly in the config files. Switching swaps every
-# "blue" color for its "green" twin (or back) in the files below.
+# The palette lives directly in the config files (see the table below).
 
 dir="$HOME/.config/sway"
 state="$dir/.theme"
@@ -28,26 +28,30 @@ files=(
     "$dir/zsh/p10k-theme.zsh"
 )
 
-# blue            green (calm forest: charcoal + sage + mist grey)
-pairs=(
-    "00141d"        "161b18"         # bg
-    "021f2b"        "1f2522"         # bg_alt
-    "3d8fb8"        "7f9c8c"         # accent
-    "9cc4d8"        "b5bdb9"         # light accent ("cyan")
-    "6a9fcc"        "98aea2"         # indicator ("blue")
-    "539bf5"        "6f8f7e"
-    "e3f2fd"        "e6ebe8"
-    "6b8a99"        "7a827e"
-    "8396a1"        "8a918d"
-    "5c6f7a"        "666d69"
-    "d8e4ea"        "d5dbd8"
-    "0a4a66"        "33443b"         # foot selection
-    "1a2128"        "181d1a"         # terminal background (slate)
-    "1f3a4d"        "2c3a32"         # zsh prompt: directory segment
-    "0e1a22"        "141916"         # zsh prompt: dark text on accent
-    "underwater.png" "forest.jpg"            # wallpaper
-    "61, 143, 184"  "127, 156, 140"  # accent as rgba()
-    "0, 20, 29"     "22, 27, 24"     # bg as rgba()
+# One column per theme. Switching rewrites every color of the current theme
+# to its twin in the target one. eclipse = green with the hue turned violet
+# (same lightness/saturation): charcoal-plum + dusty violet + mist lavender.
+themes=(blue green eclipse)
+palette=(
+#   blue            green            eclipse
+    "00141d"        "161b18"         "19161b"          # bg
+    "021f2b"        "1f2522"         "231f25"          # bg_alt
+    "3d8fb8"        "7f9c8c"         "927d9e"          # accent
+    "9cc4d8"        "b5bdb9"         "bab4be"          # light accent ("cyan")
+    "6a9fcc"        "98aea2"         "a696b0"          # indicator ("blue")
+    "539bf5"        "6f8f7e"         "846d91"
+    "e3f2fd"        "e6ebe8"         "e9e6eb"
+    "6b8a99"        "7a827e"         "7f7983"
+    "8396a1"        "8a918d"         "8f8992"
+    "5c6f7a"        "666d69"         "6b656e"
+    "d8e4ea"        "d5dbd8"         "d9d5db"
+    "0a4a66"        "33443b"         "3e3245"          # foot selection
+    "1a2128"        "181d1a"         "1b181d"          # terminal background
+    "1f3a4d"        "2c3a32"         "352b3b"          # zsh prompt: directory segment
+    "0e1a22"        "141916"         "171419"          # zsh prompt: dark text on accent
+    "underwater.png" "forest.jpg"    "eclipse.jpg"     # wallpaper
+    "61, 143, 184"  "127, 156, 140"  "146, 125, 158"   # accent as rgba()
+    "0, 20, 29"     "22, 27, 24"     "25, 22, 27"      # bg as rgba()
 )
 
 current() { cat "$state" 2>/dev/null || echo blue; }
@@ -59,27 +63,35 @@ apply_gtk() {
     gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark'
 }
 
+index_of() { local i; for i in "${!themes[@]}"; do [[ ${themes[i]} == "$1" ]] && { echo "$i"; return; }; done; return 1; }
+
 switch_to() {
-    local want="$1" from=0 to=1
-    [[ $want == "$(current)" ]] && { notify-send "Theme" "Already $want"; return; }
-    [[ $want == blue ]] && { from=1; to=0; }
+    local want="$1" cur from to n=${#themes[@]}
+    cur=$(current)
+    [[ $want == "$cur" ]] && return
+    from=$(index_of "$cur") || { echo "unknown current theme: $cur"; exit 1; }
+    to=$(index_of "$want") || { echo "unknown theme: $want"; exit 1; }
 
     local expr="" i
-    for ((i = 0; i < ${#pairs[@]}; i += 2)); do
-        local a="${pairs[i + from]}" b="${pairs[i + to]}"
+    for ((i = 0; i < ${#palette[@]}; i += n)); do
+        local a="${palette[i + from]}" b="${palette[i + to]}"
         expr+="s/\Q$a\E/$b/gi;"
     done
     perl -pi -e "$expr" "${files[@]}"
 
     echo "$want" > "$state"
+    # eclipse: Dolphin uses Papirus-Dark with muted violet folders (built once)
+    [[ $want == eclipse && ! -d $HOME/.local/share/icons/Papirus-Dark-Eclipse ]] && "$dir/scripts/eclipse-icons" >/dev/null
     apply_gtk
     swaymsg reload >/dev/null   # also restarts waybar + swaync
-    notify-send "Theme" "Switched to $want (new terminals use it)"
 }
 
+# toggle cycles blue -> green -> eclipse -> blue
+next_theme() { local i; i=$(index_of "$(current)") || i=-1; echo "${themes[(i + 1) % ${#themes[@]}]}"; }
+
 case "${1:-toggle}" in
-    toggle)  [[ $(current) == blue ]] && switch_to green || switch_to blue ;;
-    blue|green) switch_to "$1" ;;
+    toggle)  switch_to "$(next_theme)" ;;
+    blue|green|eclipse) switch_to "$1" ;;
     restore) apply_gtk ;;
-    *) echo "usage: $(basename "$0") [toggle|blue|green|restore]"; exit 1 ;;
+    *) echo "usage: $(basename "$0") [toggle|blue|green|eclipse|restore]"; exit 1 ;;
 esac
