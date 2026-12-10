@@ -1,0 +1,40 @@
+#!/bin/bash
+# Build "Papirus-Dark-Eclipse" in ~/.local/share/icons for Dolphin in the eclipse
+# theme: Papirus-Dark (like the blue theme) with its violet folders toned down to
+# the eclipse colors. Only folder icons are overridden; the rest is inherited.
+# Safe to re-run. Needs papirus-icon-theme.
+
+src=/usr/share/icons/Papirus
+dst="$HOME/.local/share/icons/Papirus-Dark-Eclipse"
+# Papirus violet -> eclipse:  main      dark
+recolor='s/#7e57c2/#8a6f9e/gI; s/#5d399b/#5e4a70/gI'
+[[ -d $src ]] || { echo "Papirus not installed"; exit 1; }
+
+rm -rf "$dst"
+dirs=()
+for d in "$src"/*/places; do
+    size=${d#$src/}; size=${size%/places}
+    [[ -L $src/$size ]] && continue          # skip @2x aliases that are symlinks
+    mkdir -p "$dst/$size/places"
+    for f in "$d"/folder-violet*.svg "$d"/user-violet*.svg; do
+        [[ -e $f ]] || continue
+        name=${f##*/}; name=${name/-violet/}
+        sed "$recolor" "$(readlink -f "$f")" > "$dst/$size/places/$name"
+    done
+    dirs+=("$size/places")
+done
+
+{
+    echo "[Icon Theme]"
+    echo "Name=Papirus-Dark-Eclipse"
+    echo "Comment=Papirus-Dark with muted violet folders"
+    echo "Inherits=Papirus-Dark,breeze-dark,hicolor"
+    echo "Directories=$(IFS=,; echo "${dirs[*]}")"
+    echo
+    for d in "${dirs[@]}"; do   # same section as Papirus defines it
+        awk -v sec="[$d]" '$0==sec{p=1} /^\[/&&$0!=sec{p=0} p' "$src/index.theme"
+        echo
+    done
+} > "$dst/index.theme"
+gtk-update-icon-cache -q -f "$dst" 2>/dev/null
+echo "built $dst"
