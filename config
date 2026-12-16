@@ -197,10 +197,8 @@ client.urgent           $red     $red     $bg    $red      $red
 for_window [app_id="mpv"] floating enable, move position center
 for_window [app_id="eog"] floating enable, move position center
 for_window [app_id="org.gnome.Calculator"] floating enable, move position center
-for_window [app_id="transmission-gtk"] floating enable, move position center
 for_window [app_id="nwg-look"] floating enable, move position center
 for_window [app_id="pavucontrol"] floating enable, resize set 800 500, move position center
-for_window [app_id="blueman-manager"] floating enable, move position center
 for_window [app_id="xdg-desktop-portal-gtk"] floating enable, resize set 1000 650, move position center
 for_window [app_id="org.kde.ark"] floating enable, move position center
 for_window [title="^(Open|Save|Save As|Choose|Select).*"] floating enable, move position center
@@ -224,7 +222,6 @@ assign [app_id="com.obsproject.Studio"] workspace number 10
 
 ### Startup
 # Pass the session env to systemd/D-Bus services (portals, KDE services, etc.)
-exec systemctl --user import-environment DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_MENU_PREFIX
 exec dbus-update-activation-environment --systemd DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_MENU_PREFIX
 
 # Use sway's own GTK theme + icons (KDE Plasma overwrites the shared settings)

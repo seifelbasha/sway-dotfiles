@@ -12,20 +12,20 @@ main() {
     local up c
     up=$(uptime -p | sed 's/^up //')
     c=$(printf '%s\n' \
+        "⏻  Shut down" \
+        "󰜉  Reboot" \
         "󰌾  Lock" \
         "󰤄  Suspend" \
-        "󰍃  Log out" \
-        "󰜉  Reboot" \
-        "⏻  Shut down" |
+        "󰍃  Log out" |
         menu "⏻ " "<b>$(escape "$USER")</b>@$(escape "$(hostname)")   $(dim "up $up")" \
             -theme-str "inputbar { enabled: false; }") || return
 
     case "$c" in
-        0) gtklock -d ;;
-        1) systemctl suspend ;;
-        2) confirm "Log out of sway?"  && swaymsg exit ;;
-        3) confirm "Reboot now?"       && systemctl reboot ;;
-        4) confirm "Shut down now?"    && systemctl poweroff ;;
+        0) confirm "Shut down now?"    && systemctl poweroff ;;
+        1) confirm "Reboot now?"       && systemctl reboot ;;
+        2) gtklock -d ;;
+        3) systemctl suspend ;;
+        4) confirm "Log out of sway?"  && swaymsg exit ;;
     esac
 }
 

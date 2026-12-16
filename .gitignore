@@ -2,8 +2,6 @@
 *.bak
 *.swp
 .theme
-backup-menus/
 wallpaper/*
 !wallpaper/underwater.png
 !wallpaper/forest.jpg
-!wallpaper/eclipse.jpg

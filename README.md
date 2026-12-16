@@ -1,9 +1,8 @@
 # sway dotfiles
 
 Sway setup for **Debian 13 (trixie)**: Waybar, rofi, swaync, gtklock, foot and wezterm.
-`Super+Shift+T` cycles through three themes: blue, green (forest) and eclipse (violet). The
-bar, borders, menus, notifications, lock screen, terminal, zsh prompt, Dolphin and wallpaper
-all follow.
+`Super+Shift+T` switches between two themes: blue and green (forest). The bar, borders,
+menus, notifications, lock screen, terminal, zsh prompt, Dolphin and wallpaper all follow.
 
 ## What's included
 
