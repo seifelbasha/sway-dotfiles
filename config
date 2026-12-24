@@ -8,7 +8,7 @@ set $left  h
 set $down  j
 set $up    k
 set $right l
-set $term  foot
+set $term  $scripts/term
 set $lock  gtklock -d
 set $menu  rofi -show drun -theme $config_dir/rofi/launcher.rasi
 
@@ -58,7 +58,7 @@ bindsym $mod+Return exec $term
 bindsym $mod+q kill
 bindsym $mod+space exec $menu
 bindsym $mod+Shift+r reload
-bindsym $mod+Shift+x exec swaynag -t warning -m 'Exit sway?' -B 'Yes' 'swaymsg exit'
+bindsym $mod+Shift+x exec swaynag -t warning -m 'Exit sway?' -B 'Yes' $scripts/logout
 bindsym $mod+x exec $lock
 bindsym $mod+Shift+q exec $scripts/waybar-power
 bindsym $mod+slash exec $scripts/help
@@ -140,7 +140,7 @@ bindsym $mod+Ctrl+Right resize grow width 10px
 
 # Screenshots
 bindsym Print exec grim -c ~/Screenshots/$(date +%Y-%m-%d_%H-%M-%S).png && notify-send "📸 Screenshot saved to ~/Screenshots"
-bindsym Shift+Print exec grim -c -g "$(slurp)" - | wl-copy && notify-send "📋 Screenshot copied to clipboard"
+bindsym Shift+Print exec area=$(slurp) && grim -c -g "$area" - | wl-copy && notify-send "📋 Screenshot copied to clipboard"
 bindsym $mod+Print exec grim -c -g "$(slurp)" ~/Screenshots/$(date +%Y-%m-%d_%H-%M-%S).png && notify-send "📸 Screenshot saved to ~/Screenshots"
 
 # Screen recording
@@ -164,6 +164,7 @@ bindsym XF86AudioPrev exec playerctl previous
 # Notifications / clipboard / audio
 bindsym $mod+Shift+n exec swaync-client -t
 bindsym $mod+n exec cliphist list | rofi -dmenu -p "Clipboard" -theme $config_dir/rofi/launcher.rasi | cliphist decode | wl-copy
+bindsym $mod+Ctrl+n exec cliphist wipe && notify-send "Clipboard history cleared"
 bindsym $mod+Shift+a exec $term -e pulsemixer
 
 # Applications
@@ -228,6 +229,8 @@ exec_always $scripts/theme restore
 exec_always bash -c "pkill -x autotiling; autotiling --limit 2"
 exec_always bash -c "pkill -x swaync; while pgrep -x swaync >/dev/null; do sleep 0.1; done; swaync -c $config_dir/swaync/config.json -s $config_dir/swaync/style.css"
 exec_always bash -c "pkill -x waybar; pkill -x swaync-client; while pgrep -x waybar >/dev/null; do sleep 0.1; done; waybar"
+# $scripts/term opens windows from this server
+exec foot --server
 exec lxpolkit
 exec wl-paste --watch cliphist store
 exec $scripts/nightlight restore

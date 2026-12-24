@@ -57,6 +57,7 @@ the app keybinds near the bottom.
 | Super+Shift+Q | power menu |
 | Super+Shift+T | switch blue / green theme |
 | Super+N / Super+Shift+N | clipboard / notifications |
+| Super+Ctrl+N | clear clipboard history (logging out clears it too) |
 | Super+1…0 | workspaces (add Shift to move the window) |
 | Print / Shift+Print | screenshot full / area |
 | Super+M / Super+Shift+M | screen recording / with audio |

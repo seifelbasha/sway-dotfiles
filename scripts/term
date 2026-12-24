@@ -1,0 +1,10 @@
+#!/bin/bash
+# Open a terminal window from the shared foot server (much faster than a new foot).
+# The server only reads foot.ini when it starts, so pass the current theme's colors along.
+mapfile -t colors < <(awk '/^\[/ { on = ($0 == "[colors]") }
+    on && /^[a-z0-9-]+ *=/ { print "-ocolors." $1 "=" $3 }' ~/.config/foot/foot.ini)
+
+footclient -E "${colors[@]}" "$@"
+code=$?
+(( code == 220 )) && exec foot "$@"   # 220: no server running
+exit $code

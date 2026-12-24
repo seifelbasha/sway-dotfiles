@@ -22,7 +22,7 @@ main() {
         1) confirm "Reboot now?"       && systemctl reboot ;;
         2) gtklock -d ;;
         3) systemctl suspend ;;
-        4) confirm "Log out of sway?"  && swaymsg exit ;;
+        4) confirm "Log out of sway?"  && exec "$(dirname "$(readlink -f "$0")")/logout" ;;
     esac
 }
 

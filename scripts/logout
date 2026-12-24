@@ -1,0 +1,5 @@
+#!/bin/bash
+# Log out of sway and clear the clipboard history.
+# Only logging out clears it: shutdown, reboot and suspend don't go through here.
+cliphist wipe
+swaymsg exit
