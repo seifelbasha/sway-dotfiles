@@ -232,5 +232,7 @@ exec_always bash -c "pkill -x waybar; pkill -x swaync-client; while pgrep -x way
 # $scripts/term opens windows from this server
 exec foot --server
 exec lxpolkit
+# Shake the mouse to make the cursor big for a moment
+exec $scripts/shake-cursor
 exec wl-paste --watch cliphist store
 exec $scripts/nightlight restore

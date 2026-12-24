@@ -1,0 +1,368 @@
+#!/usr/bin/python3 -IS
+"""Shake the mouse and the cursor grows so you can find it, like KDE's "Shake cursor".
+
+Sway can only change the cursor size by reloading everything (the desktop freezes for
+~0.2s), so this does it without sway's help:
+  - movement is read straight from the touchpad/mouse in /dev/input (needs the "input"
+    group; keyboards are never opened)
+  - on a shake, an invisible layer is put over the screen, which makes the cursor ours
+    to draw at any size; it goes away right after, and apps get their own cursor back
+Nothing happens while a button is held or the focused window is fullscreen (games).
+
+It speaks the Wayland wire protocol directly, so it needs nothing but python3.
+"""
+import fcntl, json, os, re, select, socket, struct, sys, time
+from collections import deque
+
+THEME = "breeze_cursors"
+NORMAL, BIG = 24, 96        # cursor size in pixels
+FRAME = 0.016               # seconds between redraws while it changes size
+ANIMATE, HOLD = 0.15, 0.4   # seconds: growing/shrinking, staying big after the last shake
+# A shake: within WINDOW seconds the pointer travels FACTOR times the size of the area it
+# stays in, and that area is at least MIN_AREA pixels across (KDE uses the same rule).
+WINDOW, FACTOR, MIN_AREA = 1.0, 4, 100
+PX_PER_MM = 15              # touchpads: roughly how far the pointer goes per mm of finger
+
+
+# ---------------------------------------------------------------- mouse / touchpad input
+EV_SYN, EV_KEY, EV_REL, EV_ABS = range(4)
+SYN_DROPPED, ONE_FINGER, TOUCH = 3, 0x145, 0x14A
+EVENT = struct.Struct("llHHi")
+
+
+class Pointer:
+    def __init__(self, path):
+        self.fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC)
+        self.held = set()       # mouse buttons that are down
+        self.one_finger = False
+        self.last = None        # finger position at the previous event
+        try:
+            self.pos, self.scale = map(list, zip(*map(self.axis, (0, 1))))
+        except OSError:
+            self.pos = None     # no absolute axes: a plain mouse
+
+    def axis(self, n):
+        value, low, high, _, _, per_mm = struct.unpack(
+            "6i", fcntl.ioctl(self.fd, 0x80184540 + n, bytes(24)))   # EVIOCGABS
+        return value, PX_PER_MM / (per_mm or max(1, (high - low) / 100))
+
+    def moves(self):
+        """Read what's pending; yields (time, dx, dy) in rough screen pixels."""
+        rel = [0, 0]
+        for sec, usec, kind, code, value in EVENT.iter_unpack(os.read(self.fd, EVENT.size * 64)):
+            if kind == EV_REL and code < 2:
+                rel[code] += value
+            elif kind == EV_ABS and code < 2 and self.pos:
+                self.pos[code] = value
+            elif kind == EV_KEY:
+                if 0x110 <= code <= 0x117:
+                    (self.held.add if value else self.held.discard)(code)
+                elif code in (ONE_FINGER, TOUCH):
+                    if code == ONE_FINGER:      # off while scrolling with two fingers
+                        self.one_finger = bool(value)
+                    self.last = None
+            elif kind == EV_SYN:
+                if code == SYN_DROPPED:
+                    self.last = None
+                elif self.pos and self.one_finger:
+                    if self.last:
+                        rel = [(p - q) * s for p, q, s in zip(self.pos, self.last, self.scale)]
+                    self.last = tuple(self.pos)
+                if any(rel):
+                    yield sec + usec / 1e6, *rel
+                rel = [0, 0]
+
+
+class Shake:
+    def __init__(self):
+        self.x = self.y = 0
+        self.trail = deque()
+
+    def move(self, t, dx, dy):
+        """Add a movement; True if the last WINDOW seconds were a shake."""
+        self.x += dx
+        self.y += dy
+        trail = self.trail
+        trail.append((t, self.x, self.y, (dx * dx + dy * dy) ** 0.5))
+        while not 0 <= t - trail[0][0] <= WINDOW:
+            trail.popleft()
+        _, xs, ys, steps = zip(*trail)
+        area = ((max(xs) - min(xs)) ** 2 + (max(ys) - min(ys)) ** 2) ** 0.5
+        return area >= MIN_AREA and sum(steps) - steps[0] >= FACTOR * area
+
+
+# ---------------------------------------------------------------- sway
+def fullscreen():
+    """Is the focused window fullscreen?"""
+    try:
+        with socket.socket(socket.AF_UNIX) as s:
+            s.settimeout(0.5)
+            s.connect(os.environ["SWAYSOCK"])
+            s.sendall(b"i3-ipc" + struct.pack("=II", 0, 4))     # GET_TREE
+            with s.makefile("rb") as f:
+                node = json.loads(f.read(struct.unpack("=6sII", f.read(14))[1]))
+    except (KeyError, OSError, ValueError, struct.error):
+        return False
+    while node:
+        if node["type"] in ("con", "floating_con") and node["fullscreen_mode"]:
+            return True
+        children = {n["id"]: n for n in node["nodes"] + node["floating_nodes"]}
+        node = children.get(next(iter(node["focus"]), None))
+    return False
+
+
+# ---------------------------------------------------------------- Wayland
+def load_cursor():
+    """The largest arrow in the cursor theme: (nominal size, width, height, hot x, hot y, pixels)"""
+    for base in ("~/.local/share/icons", "~/.icons", "/usr/share/icons"):
+        for theme in (THEME, "Adwaita"):
+            try:
+                with open(os.path.expanduser(f"{base}/{theme}/cursors/left_ptr"), "rb") as f:
+                    data = f.read()
+            except OSError:
+                continue
+            _, header, _, count = struct.unpack_from("<4s3I", data)
+            toc = (struct.unpack_from("<3I", data, header + 12 * i) for i in range(count))
+            size, at = max((size, at) for kind, size, at in toc if kind == 0xFFFD0002)
+            head, _, _, _, w, h, hx, hy, _ = struct.unpack_from("<9I", data, at)
+            return size, w, h, hx, hy, data[at + head:at + head + 4 * w * h]
+    sys.exit("shake-cursor: no cursor theme found")
+
+
+class Overlay:
+    """The invisible layer and the big cursor on it."""
+    WANTED = "wl_compositor", "wl_shm", "wl_seat", "wp_viewporter", "zwlr_layer_shell_v1"
+
+    def __init__(self):
+        self.sock = socket.socket(socket.AF_UNIX)
+        self.sock.connect(os.path.join(os.environ["XDG_RUNTIME_DIR"], os.environ["WAYLAND_DISPLAY"]))
+        self.inbox, self.outbox = b"", b""
+        self.next_id, self.free_ids = 2, []
+        self.globals, self.outputs = {}, {}     # interface -> id, global name -> id
+        self.layers = {}                        # layer surface -> (surface, viewport)
+        self.serial = None                      # set while the pointer is on our layer
+        self.clicked = False
+        self.drawn = None                       # (size, serial) of the last draw
+
+        self.registry = self.send(1, 1, "n")
+        self.synced = self.send(1, 0, "n")
+        while self.synced:
+            self.receive()
+        missing = [w for w in self.WANTED if w not in self.globals]
+        if missing:
+            sys.exit(f"shake-cursor: the compositor doesn't support {', '.join(missing)}")
+        self.compositor, shm, seat, self.viewporter, self.shell = (self.globals[w] for w in self.WANTED)
+        self.pointer = self.send(seat, 0, "n")
+
+        # one shared memory file: a transparent pixel, then the arrow
+        self.size, self.w, self.h, self.hx, self.hy, pixels = load_cursor()
+        fd = os.memfd_create("shake-cursor")
+        os.write(fd, bytes(4) + pixels)
+        pool = self.send(shm, 0, "nu", 4 + len(pixels), fd=fd)
+        os.close(fd)
+        self.blank = self.send(pool, 0, "niiiiu", 0, 1, 1, 4, 0)
+        self.arrow = self.send(pool, 0, "niiiiu", 4, self.w, self.h, 4 * self.w, 0)
+        self.cursor = self.send(self.compositor, 0, "n")
+        self.cursor_view = self.send(self.viewporter, 1, "nu", self.cursor)
+        self.flush()
+
+    def send(self, obj, opcode, types="", *args, fd=None):
+        """Queue a request. types: n = new object (its id is returned), u, i, s = string"""
+        args, body, new = iter(args), b"", None
+        for t in types:
+            if t == "n":
+                new = self.free_ids.pop() if self.free_ids else self.next_id
+                self.next_id += new == self.next_id
+                body += struct.pack("=I", new)
+            elif t == "s":
+                s = next(args).encode() + b"\0"
+                body += struct.pack("=I", len(s)) + s + bytes(-len(s) % 4)
+            else:
+                body += struct.pack("=I" if t == "u" else "=i", next(args))
+        message = struct.pack("=II", obj, (8 + len(body)) << 16 | opcode) + body
+        if fd is None:
+            self.outbox += message
+        else:
+            self.flush()
+            socket.send_fds(self.sock, [message], [fd])
+        return new
+
+    def flush(self):
+        self.sock.sendall(self.outbox)
+        self.outbox = b""
+
+    def receive(self):
+        self.flush()
+        data = self.sock.recv(65536)
+        if not data:
+            sys.exit()      # sway is gone
+        self.inbox += data
+        while len(self.inbox) >= 8:
+            obj, info = struct.unpack_from("=II", self.inbox)
+            if len(self.inbox) < info >> 16:
+                break
+            self.event(obj, info & 0xFFFF, self.inbox[8:info >> 16])
+            self.inbox = self.inbox[info >> 16:]
+        self.flush()
+
+    def event(self, obj, opcode, body):
+        def u(n):
+            return struct.unpack_from("=I", body, 4 * n)[0]
+
+        if obj == 1 and opcode == 0:
+            sys.exit(f"shake-cursor: Wayland error: {body[12:].rstrip(bytes(1)).decode()}")
+        elif obj == 1:                                      # delete_id
+            self.free_ids.append(u(0))
+        elif obj == self.registry and opcode == 0:          # global
+            interface = body[8:7 + u(1)].decode()
+            if interface == "wl_output":
+                self.outputs[u(0)] = self.send(obj, 0, "usun", u(0), interface, 1)
+            elif interface in self.WANTED and interface not in self.globals:
+                self.globals[interface] = self.send(obj, 0, "usun", u(0), interface, 1)
+        elif obj == self.registry:                          # global_remove
+            self.outputs.pop(u(0), None)
+        elif obj == self.synced:
+            self.synced = None
+        elif obj in self.layers and opcode == 0:            # configure: now we know the size
+            surface, view = self.layers[obj]
+            self.send(obj, 6, "u", u(0))
+            self.send(view, 2, "ii", u(1), u(2))
+            self.send(surface, 1, "uii", self.blank, 0, 0)
+            self.send(surface, 2, "iiii", 0, 0, u(1), u(2))
+            self.send(surface, 6)
+        elif obj in self.layers:                            # closed
+            self.hide()
+        elif self.layers and obj == self.pointer:
+            if opcode == 0:                                 # enter
+                self.serial = u(0)
+            elif opcode == 1:                               # leave
+                self.serial = None
+            elif opcode == 3:                               # button
+                self.clicked = True
+
+    def show(self):
+        self.clicked = False
+        for output in self.outputs.values():
+            surface = self.send(self.compositor, 0, "n")
+            view = self.send(self.viewporter, 1, "nu", surface)
+            layer = self.send(self.shell, 0, "nuuus", surface, output, 3, "shake-cursor")
+            self.send(layer, 1, "u", 15)        # anchor to all four edges
+            self.send(layer, 2, "i", -1)        # cover the bar too
+            self.send(surface, 6)
+            self.layers[layer] = surface, view
+        self.flush()
+
+    def hide(self):
+        for layer, (surface, view) in self.layers.items():
+            self.send(view, 0)
+            self.send(layer, 7)
+            self.send(surface, 0)
+        self.layers.clear()
+        self.serial = None
+        self.flush()
+
+    def draw(self, size):
+        if self.serial is None or self.drawn == (size, self.serial):
+            return
+        self.drawn = size, self.serial
+        w, h, hx, hy = (round(v * size / self.size) for v in (self.w, self.h, self.hx, self.hy))
+        self.send(self.pointer, 0, "uuii", self.serial, self.cursor, hx, hy)
+        self.send(self.cursor_view, 2, "ii", w, h)
+        self.send(self.cursor, 1, "uii", self.arrow, 0, 0)
+        self.send(self.cursor, 2, "iiii", 0, 0, w, h)
+        self.send(self.cursor, 6)
+        self.flush()
+
+
+# ---------------------------------------------------------------- main loop
+def main():
+    overlay, shake = Overlay(), Shake()
+    pointers = {}       # path -> Pointer
+    device_list = os.open("/proc/bus/input/devices", os.O_RDONLY | os.O_CLOEXEC)
+    poll = select.poll()
+    poll.register(overlay.sock, select.POLLIN)
+    poll.register(device_list, select.POLLIN)       # wakes up when a mouse is plugged in
+
+    def scan():
+        os.lseek(device_list, 0, os.SEEK_SET)
+        text = b"".join(iter(lambda: os.read(device_list, 65536), b"")).decode(errors="replace")
+        found = {"/dev/input/" + m[1] for line in re.findall(r"Handlers=(.*\bmouse\d.*)", text)
+                 if (m := re.search(r"\b(event\d+)", line))}
+        for path in pointers.keys() - found:
+            drop(path)
+        for path in found - pointers.keys():
+            try:
+                pointers[path] = Pointer(path)
+                poll.register(pointers[path].fd, select.POLLIN)
+            except PermissionError:
+                denied.add(path)
+            except OSError:
+                pass
+
+    def drop(path):
+        poll.unregister(pointers[path].fd)
+        os.close(pointers.pop(path).fd)
+
+    denied = set()
+    scan()
+    if denied and not pointers:
+        sys.exit("shake-cursor: can't read the mouse. Run: sudo usermod -aG input $USER, then log in again")
+
+    size = NORMAL
+    shaken = tick = blocked = 0.0       # times: last shake, last frame, ignore shakes until
+    rescan = False
+    while True:
+        # asleep until something happens, unless the cursor is big right now
+        ready = {fd for fd, _ in poll.poll(FRAME * 1000 if overlay.layers else 1000 if rescan else None)}
+        now = time.monotonic()
+        if overlay.sock.fileno() in ready:
+            overlay.receive()
+        if device_list in ready or rescan and not ready:
+            scan()
+            rescan = device_list in ready   # look again in 1s: permissions arrive a bit late
+
+        shaking = False
+        for path, p in list(pointers.items()):
+            if p.fd in ready:
+                try:
+                    for move in p.moves():
+                        shaking |= shake.move(*move)
+                except BlockingIOError:
+                    pass
+                except OSError:         # unplugged
+                    drop(path)
+        held = any(p.held for p in pointers.values())
+
+        if shaking and not held and now >= blocked:
+            if overlay.layers:
+                shaken = now
+            elif fullscreen():
+                blocked = now + 1
+            else:
+                size, shaken, tick = NORMAL, now, now
+                overlay.show()
+
+        if overlay.layers:
+            if held or overlay.clicked:
+                overlay.hide()
+                blocked = now + 0.5
+                continue
+            if now - tick < FRAME * 0.9:
+                continue
+            step = (BIG - NORMAL) * (now - tick) / ANIMATE
+            tick = now
+            if now - shaken < HOLD:
+                size = min(BIG, size + step)
+            else:
+                size -= step
+                if size <= NORMAL:
+                    overlay.hide()
+                    continue
+            overlay.draw(size)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (KeyboardInterrupt, BrokenPipeError, ConnectionResetError):
+        pass

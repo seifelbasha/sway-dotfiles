@@ -14,6 +14,9 @@ menus, notifications, lock screen, terminal, zsh prompt, Dolphin and wallpaper a
 - **Notifications** (swaync): notification center with media controls and Do Not Disturb.
 - **Lock screen** (gtklock), **terminals** (foot, wezterm), **Powerlevel10k prompt colors**.
 - **Login screen** (SDDM, optional): a matching forest theme, `sudo bash ~/.config/sway/sddm/install.sh`.
+- **Shake to find the cursor**: shake the mouse or touchpad and the cursor grows, like in KDE.
+  It reads the mouse directly, so your user must be in the `input` group
+  (`sudo usermod -aG input $USER`, then log in again).
 - **Extras**: screenshots, screen recording, night light, and KDE apps (Dolphin, Ark)
   themed to match without touching Plasma's own settings.
 
