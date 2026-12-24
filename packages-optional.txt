@@ -2,7 +2,7 @@
 # Install:  sudo apt install $(sed 's/#.*//' ~/.config/sway/packages-optional.txt | xargs)
 
 neovim            # Super+V
-gnome-calculator  # Super+C
+gnome-calculator
 firefox-esr       # Super+Shift+B
 gimp              # Super+G
 obs-studio        # Super+O

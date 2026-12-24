@@ -20,6 +20,7 @@ cursor_theme="breeze_cursors"
 files=(
     "$dir/config"
     "$dir/rofi/shared.rasi"
+    "$dir/waybar/config.jsonc"
     "$dir/waybar/style.css"
     "$dir/swaync/style.css"
     "$dir/gtklock/style.css"
@@ -78,8 +79,7 @@ switch_to() {
     perl -pi -e "$expr" "${files[@]}"
 
     echo "$want" > "$state"
-    apply_gtk
-    swaymsg reload >/dev/null   # also restarts waybar + swaync
+    swaymsg reload >/dev/null   # restarts waybar + swaync, and runs "theme restore"
 }
 
 # toggle cycles blue <-> green

@@ -4,28 +4,24 @@
 # disconnect, forget, toggle radio. Clicking the bar module again closes it.
 
 . "$(dirname "$(readlink -f "$0")")/menu-lib.sh"
-IFACE=$(nmcli -t -f DEVICE,TYPE device | awk -F: '$2=="wifi"{print $1; exit}')
+for d in /sys/class/net/*/phy80211; do [[ -e $d ]] && IFACE=${d%/phy80211} IFACE=${IFACE##*/} && break; done
 toggle_close
 
 notify() { notify-send -a "Wi-Fi" -i network-wireless "Wi-Fi" "$1"; }
 fail()   { notify-send -a "Wi-Fi" -u critical -i network-wireless-offline "Wi-Fi" "$1"; }
 
-signal_icon() {
-    local s=$1
-    if   (( s >= 80 )); then echo "󰤨"
-    elif (( s >= 60 )); then echo "󰤥"
-    elif (( s >= 40 )); then echo "󰤢"
-    elif (( s >= 20 )); then echo "󰤟"
-    else                     echo "󰤯"; fi
-}
+signal_icons=(󰤯 󰤟 󰤢 󰤥 󰤨 󰤨)   # indexed by signal / 20
 
-# Saved Wi-Fi profiles by name (NetworkManager names a profile after its SSID), one nmcli call
+# Saved Wi-Fi profiles by name (NetworkManager names a profile after its SSID).
+# The nmcli call starts now and runs alongside the network list; load_saved reads it.
+exec {saved_fd}< <(nmcli -t -f UUID,TYPE,NAME connection show 2>/dev/null)
 declare -A saved_names
 load_saved() {
     local uuid type name
     while IFS=: read -r uuid type name; do
         [[ $type == 802-11-wireless ]] && saved_names[$name]=$uuid
-    done < <(nmcli -t -f UUID,TYPE,NAME connection show 2>/dev/null)
+    done <&"$saved_fd"
+    exec {saved_fd}<&-
 }
 saved_profile() { echo "${saved_names[$1]}"; }
 
@@ -110,13 +106,6 @@ manage_current() {
 }
 
 main() {
-    if [[ "$(nmcli radio wifi)" == "disabled" ]]; then
-        local c
-        c=$(printf '%s\n' "󰖩  Turn Wi-Fi on" | menu "Wi-Fi" "Wi-Fi is <b>off</b>") || return
-        [[ "$c" == 0 ]] && nmcli radio wifi on && notify "Wi-Fi on — scanning…" && sleep 3 && main
-        return
-    fi
-
     # Collect networks: dedupe by SSID keeping strongest, current one first
     declare -A best_sig best_sec
     local current="" inuse sig sec ssid
@@ -128,6 +117,15 @@ main() {
             best_sig[$ssid]=$sig; best_sec[$ssid]=$sec
         fi
     done < <(nmcli -t -f IN-USE,SIGNAL,SECURITY,SSID device wifi list --rescan no 2>/dev/null)
+
+    # nothing found: is the radio off?
+    if (( ${#best_sig[@]} == 0 )) && [[ "$(nmcli radio wifi)" == "disabled" ]]; then
+        local c
+        c=$(printf '%s\n' "󰖩  Turn Wi-Fi on" | menu "Wi-Fi" "Wi-Fi is <b>off</b>") || return
+        [[ "$c" == 0 ]] && nmcli radio wifi on && notify "Wi-Fi on — scanning…" && sleep 3 && main
+        return
+    fi
+
     # refresh the scan in the background for next time
     nmcli device wifi rescan >/dev/null 2>&1 &
 
@@ -137,16 +135,18 @@ main() {
     # Build rows + parallel action list
     local rows=() actions=() active_idx=""
     if [[ -n "$current" ]]; then
-        rows+=("$(signal_icon "${best_sig[$current]}")  <b>$(escape "$current")</b>   $(dim "connected · ${best_sig[$current]}%")")
+        rows+=("${signal_icons[best_sig[$current] / 20]}  <b>$(escape "$current")</b>   $(dim "connected · ${best_sig[$current]}%")")
         actions+=("current")
         active_idx=0
     fi
-    for s in "${ordered[@]}"; do
+    local name
+    for s in "${ordered[@]}"; do   # no $(...) in here: a fork per network adds up
         [[ "$s" == "$current" ]] && continue
-        local lock="󰌿" sv=""
+        local lock="󰌿" sv=""; sig=${best_sig[$s]}
         [[ -n "${best_sec[$s]}" && "${best_sec[$s]}" != "--" ]] && lock="󰌾"
         [[ -n "${saved_names[$s]+x}" ]] && sv=" · saved"
-        rows+=("$(signal_icon "${best_sig[$s]}")  $(escape "$s")   $(dim "$lock ${best_sig[$s]}%$sv")")
+        name=${s//&/"&amp;"}; name=${name//</"&lt;"}; name=${name//>/"&gt;"}
+        rows+=("${signal_icons[sig / 20]}  $name   <span alpha=\"55%\">$lock $sig%$sv</span>")
         actions+=("net:$s")
     done
     rows+=("󰈈  Connect to hidden network…");  actions+=("hidden")
@@ -174,5 +174,4 @@ main() {
     esac
 }
 
-load_saved
-main &
+{ load_saved; main; } &

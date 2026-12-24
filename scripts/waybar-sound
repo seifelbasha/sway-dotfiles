@@ -8,8 +8,9 @@ toggle_close
 
 bar() {  # text volume bar, 20 cells
     local v=$1 n=$(( $1 / 5 )); (( n > 20 )) && n=20
-    printf '%s' "$(printf '█%.0s' $(seq 1 $n))"
-    dim "$(printf '░%.0s' $(seq 1 $((20 - n))))"
+    local full empty
+    printf -v full '%*s' "$n" ''; printf -v empty '%*s' "$((20 - n))" ''
+    printf '%s' "${full// /█}"; dim "${empty// /░}"
 }
 
 output_menu() {
@@ -29,7 +30,7 @@ output_menu() {
 
 main() {
     local vol mute mesg rows=() acts=() c
-    vol=$(pamixer --get-volume); mute=$(pamixer --get-mute)
+    read -r mute vol < <(pamixer --get-volume --get-mute)
     if [[ "$mute" == "true" ]]; then mesg="󰝟  <b>Muted</b>   $(dim "$vol%")"
     else
         local icon="󰕿"; (( vol >= 30 )) && icon="󰖀"; (( vol >= 70 )) && icon="󰕾"

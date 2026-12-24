@@ -13,13 +13,14 @@ menus, notifications, lock screen, terminal, zsh prompt, Dolphin and wallpaper a
   clipboard history and a searchable keybind list.
 - **Notifications** (swaync): notification center with media controls and Do Not Disturb.
 - **Lock screen** (gtklock), **terminals** (foot, wezterm), **Powerlevel10k prompt colors**.
+- **Login screen** (SDDM, optional): a matching forest theme, `sudo bash ~/.config/sway/sddm/install.sh`.
 - **Extras**: screenshots, screen recording, night light, and KDE apps (Dolphin, Ark)
   themed to match without touching Plasma's own settings.
 
-![App launcher](screenshots/1-blue-launcher.png)
-![Wi-Fi menu and terminal](screenshots/2-blue-wifi-menu.png)
-![Green theme with Dolphin and power menu](screenshots/3-green-power-menu.png)
-![Notification center](screenshots/4-green-notifications.png)
+![App launcher](screenshots/1-blue-launcher.webp)
+![Wi-Fi menu and terminal](screenshots/2-blue-wifi-menu.webp)
+![Green theme with Dolphin and power menu](screenshots/3-green-power-menu.webp)
+![Notification center](screenshots/4-green-notifications.webp)
 
 ## Install
 

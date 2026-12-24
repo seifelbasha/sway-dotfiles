@@ -7,5 +7,4 @@ window {
     width: 560px;
 }
 
-entry { placeholder: "Search…"; }
-listview { lines: 10; fixed-height: true; }
+listview { fixed-height: true; }

@@ -13,7 +13,6 @@ configuration {
     fg:        #e3f2fd;
     fg-dim:    #6b8a99;
     accent:    #3d8fb8;
-    accent-lt: #9cc4d8;
     urgent:    #ff6b6b;
 
     font: "JetBrainsMono Nerd Font 11";

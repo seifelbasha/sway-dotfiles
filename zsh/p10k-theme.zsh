@@ -24,9 +24,11 @@ typeset -g POWERLEVEL9K_MULTILINE_LAST_PROMPT_PREFIX='%F{#5c6f7a}╰─'
 # Re-apply when the theme is switched while this shell is open
 typeset -g _sway_p10k_theme_file=${${(%):-%x}:A}
 zmodload -F zsh/stat b:zstat 2>/dev/null
-typeset -g _sway_p10k_theme_mtime=$(zstat +mtime -- $_sway_p10k_theme_file 2>/dev/null)
+typeset -ga _sway_p10k_theme_mtime
+zstat -A _sway_p10k_theme_mtime +mtime -- $_sway_p10k_theme_file 2>/dev/null
 _sway_p10k_theme_check() {
-    local m=$(zstat +mtime -- $_sway_p10k_theme_file 2>/dev/null)
+    local -a m   # zstat -A fills it without forking a subshell on every prompt
+    zstat -A m +mtime -- $_sway_p10k_theme_file 2>/dev/null
     [[ -n $m && $m != $_sway_p10k_theme_mtime ]] || return
     source $_sway_p10k_theme_file && (( $+functions[p10k] )) && p10k reload
 }

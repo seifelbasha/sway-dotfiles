@@ -6,7 +6,8 @@ MENU_THEME="$HOME/.config/sway/rofi/menu.rasi"
 # Clicking a bar module while any menu is open just closes it
 toggle_close() { if pgrep -x rofi >/dev/null; then pkill -x rofi; exit 0; fi; }
 
-escape() { local s=$1; s=${s//&/&amp;}; s=${s//</&lt;}; s=${s//>/&gt;}; printf '%s' "$s"; }
+# (replacements are quoted: bash 5.2 treats a bare & there as "the matched text")
+escape() { local s=$1; s=${s//&/"&amp;"}; s=${s//</"&lt;"}; s=${s//>/"&gt;"}; printf '%s' "$s"; }
 dim()    { printf '<span alpha="55%%">%s</span>' "$1"; }
 
 # menu "<prompt>" "<message>" [extra rofi args…] — rows on stdin, prints the chosen INDEX

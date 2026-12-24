@@ -24,7 +24,7 @@ pipewire-pulse wireplumber pulseaudio-utils pamixer pulsemixer pavucontrol playe
 network-manager bluez blueman upower power-profiles-daemon
 
 # tools used by the scripts and install.sh
-gawk bsdextrautils perl python3-gi procps util-linux curl unzip git fontconfig
+perl python3 procps util-linux curl unzip git fontconfig
 
 # file manager + file openers (Super+F opens Dolphin)
 dolphin dolphin-plugins kio-extras ark okular gwenview

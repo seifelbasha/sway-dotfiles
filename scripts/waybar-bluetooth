@@ -24,29 +24,24 @@ note_bt() { note "Bluetooth" "$1"; }
 #   mac<TAB>name<TAB>paired(0/1)<TAB>connected(0/1)<TAB>icon<TAB>battery<TAB>rssi
 # "named" devices only (skips nameless BLE beacons that only have a MAC).
 list_devices() {
-    python3 -I -c '
-import re
-from gi.repository import Gio, GLib
+    busctl --json=short call org.bluez / org.freedesktop.DBus.ObjectManager GetManagedObjects 2>/dev/null |
+        python3 -IS -c '
+import json, re, sys
 try:
-    bus = Gio.bus_get_sync(Gio.BusType.SYSTEM)
-    objs = bus.call_sync("org.bluez", "/", "org.freedesktop.DBus.ObjectManager",
-                         "GetManagedObjects", None, None, 0, 2000, None).unpack()[0]
-except GLib.Error:
+    objs = json.load(sys.stdin)["data"][0]
+except ValueError:
     raise SystemExit
 for ifaces in objs.values():
-    d = ifaces.get("org.bluez.Device1")
-    if not d:
-        continue
+    d = {k: v["data"] for k, v in ifaces.get("org.bluez.Device1", {}).items()}
     name = d.get("Alias") or d.get("Name") or ""
     if not name or re.fullmatch(r"([0-9A-F]{2}[-:]){5}[0-9A-F]{2}", name, re.I):
         continue
-    batt = ifaces.get("org.bluez.Battery1", {}).get("Percentage", "")
+    batt = ifaces.get("org.bluez.Battery1", {}).get("Percentage", {}).get("data", "")
     print("\t".join(map(str, [d.get("Address", ""), name.replace("\t", " "),
           int(d.get("Paired", False)), int(d.get("Connected", False)),
           d.get("Icon", ""), batt, d.get("RSSI", -999)])))
 '
 }
-
 
 device_icon() {
     case "$1" in

@@ -139,9 +139,9 @@ bindsym $mod+Ctrl+Up resize shrink height 10px
 bindsym $mod+Ctrl+Right resize grow width 10px
 
 # Screenshots
-bindsym Print exec grim ~/Screenshots/$(date +%Y-%m-%d_%H-%M-%S).png && notify-send "📸 Screenshot saved to ~/Screenshots"
-bindsym Shift+Print exec grim -g "$(slurp)" - | wl-copy && notify-send "📋 Screenshot copied to clipboard"
-bindsym $mod+Print exec grim -g "$(slurp)" ~/Screenshots/$(date +%Y-%m-%d_%H-%M-%S).png && notify-send "📸 Screenshot saved to ~/Screenshots"
+bindsym Print exec grim -c ~/Screenshots/$(date +%Y-%m-%d_%H-%M-%S).png && notify-send "📸 Screenshot saved to ~/Screenshots"
+bindsym Shift+Print exec grim -c -g "$(slurp)" - | wl-copy && notify-send "📋 Screenshot copied to clipboard"
+bindsym $mod+Print exec grim -c -g "$(slurp)" ~/Screenshots/$(date +%Y-%m-%d_%H-%M-%S).png && notify-send "📸 Screenshot saved to ~/Screenshots"
 
 # Screen recording
 bindsym $mod+m exec $scripts/rec-toggle
@@ -171,7 +171,7 @@ bindsym $mod+v exec $term -e nvim
 bindsym $mod+f exec $scripts/kde-app dolphin
 bindsym $mod+b exec brave-browser
 bindsym $mod+Shift+b exec firefox-esr --private-window
-bindsym $mod+c exec gnome-calculator
+bindsym $mod+c exec $term ~/.local/bin/claude
 bindsym $mod+d exec discord
 bindsym $mod+w exec /opt/brave.com/brave/brave-browser --profile-directory=Default --app-id=hnpfjngllnobngcgfapefoaidbinmjnm
 bindsym $mod+Ctrl+b exec ~/BurpSuiteCommunity/BurpSuite
@@ -185,7 +185,6 @@ titlebar_padding 6 3
 titlebar_border_thickness 1
 gaps inner 4
 gaps outer 2
-smart_gaps off
 
 # class                 border   backgr   text   indicator child_border
 client.focused          $accent  $cyan    $gray  $blue     $accent
@@ -231,4 +230,4 @@ exec_always bash -c "pkill -x swaync; while pgrep -x swaync >/dev/null; do sleep
 exec_always bash -c "pkill -x waybar; pkill -x swaync-client; while pgrep -x waybar >/dev/null; do sleep 0.1; done; waybar"
 exec lxpolkit
 exec wl-paste --watch cliphist store
-exec ~/.config/sway/scripts/nightlight restore
+exec $scripts/nightlight restore

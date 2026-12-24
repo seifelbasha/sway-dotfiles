@@ -1,4 +1,4 @@
-/* DWM Theme for SwayNC */
+/* swaync (same palette as sway/waybar/rofi) */
 * {
   all: unset;
   font-family: "JetBrainsMono Nerd Font";
@@ -94,15 +94,21 @@
 }
 
 /* Widget Styles */
-.widget-title {
+.widget-title,
+.widget-dnd,
+.widget-mpris,
+.widget-volume {
   background: #1a1a1a;
+  padding: 8px;
+  margin: 8px;
+  border-radius: 8px;
+}
+
+.widget-title {
   color: #9cc4d8;
   font-size: 16px;
   font-weight: bold;
   padding: 12px;
-  margin: 8px;
-  border-radius: 8px;
-  border: none;
 }
 
 .widget-title button {
@@ -117,14 +123,6 @@
 }
 
 /* DND Toggle */
-.widget-dnd {
-  background: #1a1a1a;
-  padding: 8px;
-  margin: 8px;
-  border-radius: 8px;
-  border: none;
-}
-
 .widget-dnd > switch {
   background: #1a1a1a;
   border-radius: 8px;
@@ -183,20 +181,7 @@
   background: transparent;
 }
 
-.widget-label {
-  color: #9cc4d8;
-  font-size: 18px;
-}
-
 /* MPRIS (Media Player) Widget */
-.widget-mpris {
-  background: #1a1a1a;
-  padding: 8px;
-  margin: 8px;
-  border-radius: 8px;
-  border: none;
-}
-
 .widget-mpris-player {
   background: transparent;
   padding: 8px;
@@ -227,14 +212,6 @@
 }
 
 /* Volume Slider */
-.widget-volume {
-  background: #1a1a1a;
-  padding: 8px;
-  margin: 8px;
-  border-radius: 8px;
-  border: none;
-}
-
 .widget-volume > box > label {
   color: #9cc4d8;
   font-size: 16px;
@@ -259,44 +236,6 @@
 
 .widget-volume > box > scale trough slider {
   background: #9cc4d8;
-  border-radius: 8px;
-  min-height: 16px;
-  min-width: 16px;
-}
-
-/* Backlight/Brightness Slider */
-.widget-backlight {
-  background: #1a1a1a;
-  padding: 8px;
-  margin: 8px;
-  border-radius: 8px;
-  border: none;
-}
-
-.widget-backlight > box > label {
-  color: #ffc107;
-  font-size: 16px;
-  margin-right: 8px;
-}
-
-.widget-backlight > box > scale {
-  background: transparent;
-}
-
-.widget-backlight > box > scale trough {
-  background: #00141d;
-  border-radius: 8px;
-  min-height: 8px;
-  min-width: 200px;
-}
-
-.widget-backlight > box > scale trough highlight {
-  background: #ffc107;
-  border-radius: 8px;
-}
-
-.widget-backlight > box > scale trough slider {
-  background: #ffd54f;
   border-radius: 8px;
   min-height: 16px;
   min-width: 16px;

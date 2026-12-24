@@ -2,11 +2,10 @@
 # ~/.config/sway/scripts/waybar-battery
 #   waybar-battery            rofi menu: battery details + power profile
 # The bar icon itself is waybar's built-in "battery" module.
-BAT=$(upower -e | grep battery | head -1)
 
 battery_icon() {  # battery_icon <percent> <state>
     local n=$1
-    if [[ "$2" == charging || "$2" == fully-charged ]]; then echo "󰂄"
+    if [[ "$2" == charging || "$2" == "fully charged" ]]; then echo "󰂄"
     elif (( n >= 90 )); then echo "󰁹"
     elif (( n >= 70 )); then echo "󰂀"
     elif (( n >= 50 )); then echo "󰁾"
@@ -19,15 +18,17 @@ battery_icon() {  # battery_icon <percent> <state>
 toggle_close
 
 main() {
-    local info stat time mesg rows=() acts=() c cur
-    if [[ -n "$BAT" ]]; then
-        info=$(upower -i "$BAT")
-        stat=$(awk '/state/{print $2}' <<<"$info")
-        time=$(awk -F': *' '/time to (empty|full)/{print $2; exit}' <<<"$info")
-        local perc num icon
-        perc=$(awk '/percentage/{print $2}' <<<"$info"); num=${perc%\%}; num=${num%.*}
-        icon=$(battery_icon "$num" "$stat")
-        mesg="$icon  <b>$perc</b>   $(dim "$stat${time:+ · $time left}")"
+    local present perc state empty full stat secs time mesg rows=() acts=() c cur
+    # one D-Bus call; each property comes back as "<type> <value>" on its own line
+    { read -r _ present; read -r _ perc; read -r _ state; read -r _ empty; read -r _ full; } < <(
+        busctl get-property org.freedesktop.UPower /org/freedesktop/UPower/devices/DisplayDevice \
+            org.freedesktop.UPower.Device IsPresent Percentage State TimeToEmpty TimeToFull 2>/dev/null)
+    if [[ "$present" == true ]]; then
+        local states=(unknown charging discharging empty "fully charged" "not charging" discharging)
+        stat=${states[state]} perc=${perc%.*}
+        secs=$(( state == 1 ? full : empty ))
+        (( secs > 0 )) && time="$((secs / 3600))h $((secs % 3600 / 60))m" time=${time#0h }
+        mesg="$(battery_icon "$perc" "$stat")  <b>$perc%</b>   $(dim "$stat${time:+ · $time left}")"
     else
         mesg="No battery"
     fi
