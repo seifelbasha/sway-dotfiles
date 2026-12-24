@@ -34,6 +34,7 @@
     },
 
     "wlr/taskbar": {
+        "all-outputs": true,   // also list windows on workspaces that are not visible
         "format": "{icon}",
         "icon-size": 16,
         "tooltip-format": "{title}",
