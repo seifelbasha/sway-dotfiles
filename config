@@ -172,7 +172,7 @@ bindsym $mod+v exec $term -e nvim
 bindsym $mod+f exec $scripts/kde-app dolphin
 bindsym $mod+b exec brave-browser
 bindsym $mod+Shift+b exec firefox-esr --private-window
-bindsym $mod+c exec $term ~/.local/bin/claude
+bindsym $mod+c exec claude-desktop
 bindsym $mod+d exec discord
 bindsym $mod+w exec /opt/brave.com/brave/brave-browser --profile-directory=Default --app-id=hnpfjngllnobngcgfapefoaidbinmjnm
 bindsym $mod+Ctrl+b exec ~/BurpSuiteCommunity/BurpSuite
