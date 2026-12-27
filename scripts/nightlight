@@ -13,6 +13,8 @@ STATE="${XDG_STATE_HOME:-$HOME/.local/state}/nightlight"
 MIN=2500 MAX=6000 STEP=250 DEFAULT=4000
 
 mkdir -p "$(dirname "$STATE")"
+# Fast scrolling starts many of these at once: take turns, or steps get lost
+[[ $1 == --status ]] || { exec 9> "$STATE.lock"; flock 9; }
 { read -r MODE TEMP < "$STATE"; } 2>/dev/null
 [[ $MODE == on || $MODE == off ]] || MODE=off
 [[ $TEMP =~ ^[0-9]+$ ]] || TEMP=$DEFAULT
@@ -22,7 +24,7 @@ stop()  { pkill -x wlsunset; }
 start() {
     stop
     # low and high one kelvin apart = constant temperature all day
-    setsid -f wlsunset -t "$TEMP" -T "$((TEMP + 1))" -l 0 -L 0 >/dev/null 2>&1
+    setsid -f wlsunset -t "$TEMP" -T "$((TEMP + 1))" -l 0 -L 0 >/dev/null 2>&1 9>&-   # 9>&-: don't hand it the lock
 }
 signal_bar() { pkill -RTMIN+9 waybar; }
 

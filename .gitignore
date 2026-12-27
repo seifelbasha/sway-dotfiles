@@ -2,6 +2,7 @@
 *.bak
 *.swp
 .theme
+.theme.new
 wallpaper/*
 !wallpaper/underwater.png
 !wallpaper/forest.jpg

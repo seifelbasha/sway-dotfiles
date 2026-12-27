@@ -49,7 +49,7 @@ main() {
         set:*)  pamixer --unmute --set-volume "${acts[$c]#set:}" ;;
         custom)
             local v; v=$(ask "󰕾" "Volume is <b>$vol%</b>" "0–100") || return
-            [[ "$v" =~ ^[0-9]+$ ]] && (( v <= 100 )) && pamixer --unmute --set-volume "$v" ;;
+            [[ "$v" =~ ^[0-9]{1,3}$ ]] && (( 10#$v <= 100 )) && pamixer --unmute --set-volume "$((10#$v))" ;;
         output) output_menu ;;
         mixer)  setsid -f pavucontrol >/dev/null 2>&1 ;;
     esac

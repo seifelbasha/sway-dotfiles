@@ -21,8 +21,10 @@ toggle_close
 note_bt() { note "Bluetooth" "$1"; }
 
 # All known devices in ONE D-Bus call. Prints one line per device:
-#   mac<TAB>name<TAB>paired(0/1)<TAB>connected(0/1)<TAB>icon<TAB>battery<TAB>rssi
+#   mac, name, paired(0/1), connected(0/1), icon, battery, rssi   separated by $SEP
+# (not tabs: "read" merges tabs in a row, so an empty battery would shift rssi into its place)
 # "named" devices only (skips nameless BLE beacons that only have a MAC).
+SEP=$'\x1f'
 list_devices() {
     busctl --json=short call org.bluez / org.freedesktop.DBus.ObjectManager GetManagedObjects 2>/dev/null |
         python3 -IS -c '
@@ -37,7 +39,7 @@ for ifaces in objs.values():
     if not name or re.fullmatch(r"([0-9A-F]{2}[-:]){5}[0-9A-F]{2}", name, re.I):
         continue
     batt = ifaces.get("org.bluez.Battery1", {}).get("Percentage", {}).get("data", "")
-    print("\t".join(map(str, [d.get("Address", ""), name.replace("\t", " "),
+    print("\x1f".join(map(str, [d.get("Address", ""), " ".join(name.split()),
           int(d.get("Paired", False)), int(d.get("Connected", False)),
           d.get("Icon", ""), batt, d.get("RSSI", -999)])))
 '
@@ -94,7 +96,7 @@ scan_menu() {
     bluetoothctl --timeout 8 scan on >/dev/null 2>&1
 
     local lines=() rows=() l mac name paired conn icon batt rssi c
-    mapfile -t lines < <(list_devices | awk -F'\t' '$3==0' | sort -t$'\t' -k7,7nr)
+    mapfile -t lines < <(list_devices | awk -F"$SEP" '$3==0' | sort -t"$SEP" -k7,7nr)
     if (( ${#lines[@]} == 0 )); then
         c=$(printf '%s\n' "󰑐  Scan again" "󰁍  Back" | menu "Bluetooth" "No new devices found" \
             -theme-str "inputbar { enabled: false; }") || return
@@ -102,13 +104,13 @@ scan_menu() {
         return
     fi
     for l in "${lines[@]}"; do
-        IFS=$'\t' read -r mac name paired conn icon batt rssi <<<"$l"
+        IFS=$SEP read -r mac name paired conn icon batt rssi <<<"$l"
         rows+=("$(device_icon "$icon")  $(escape "$name")   $(dim "new")")
     done
     rows+=("󰁍  Back")
     c=$(printf '%s\n' "${rows[@]}" | menu "Bluetooth" "Pick a device to pair") || return
     (( c == ${#lines[@]} )) && { main; return; }
-    IFS=$'\t' read -r mac name paired conn icon batt rssi <<<"${lines[$c]}"
+    IFS=$SEP read -r mac name paired conn icon batt rssi <<<"${lines[$c]}"
     connect "$mac" "$name" 0
 }
 
@@ -123,9 +125,9 @@ main() {
 
     # paired devices only, connected ones first
     local lines=() rows=() l mac name paired conn icon batt rssi n_conn=0 mesg
-    mapfile -t lines < <(list_devices | awk -F'\t' '$3==1' | sort -t$'\t' -k4,4nr -k2,2f)
+    mapfile -t lines < <(list_devices | awk -F"$SEP" '$3==1' | sort -t"$SEP" -k4,4nr -k2,2f)
     for l in "${lines[@]}"; do
-        IFS=$'\t' read -r mac name paired conn icon batt rssi <<<"$l"
+        IFS=$SEP read -r mac name paired conn icon batt rssi <<<"$l"
         if [[ $conn == 1 ]]; then
             ((n_conn++))
             rows+=("$(device_icon "$icon")  <b>$(escape "$name")</b>   $(dim "connected${batt:+ · $batt%}")")
@@ -140,7 +142,7 @@ main() {
 
     c=$(printf '%s\n' "${rows[@]}" | menu "󰂯 " "$mesg" -theme-str "inputbar { enabled: false; }") || return
     if (( c < ${#lines[@]} )); then
-        IFS=$'\t' read -r mac name paired conn icon batt rssi <<<"${lines[$c]}"
+        IFS=$SEP read -r mac name paired conn icon batt rssi <<<"${lines[$c]}"
         device_menu "$mac" "$name" "$paired" "$conn" "$icon" "$batt"
     elif (( c == ${#lines[@]} )); then
         scan_menu

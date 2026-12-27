@@ -53,7 +53,14 @@ palette=(
     "0, 20, 29"     "22, 27, 24"      # bg as rgba()
 )
 
-current() { cat "$state" 2>/dev/null || echo blue; }
+# The current theme is whichever one's background color is in the sway config. The .theme file
+# is only a copy for other scripts: it isn't in git, so a fresh clone doesn't have it.
+current() {
+    local i bg
+    bg=$(awk '$1 == "set" && $2 == "$bg" { print substr($3, 2); exit }' "$dir/config")
+    for i in "${!themes[@]}"; do [[ ${palette[i]} == "$bg" ]] && { echo "${themes[i]}"; return; }; done
+    cat "$state" 2>/dev/null || echo blue      # custom background color
+}
 
 apply_gtk() {
     gsettings set org.gnome.desktop.interface gtk-theme    "$gtk_theme"
@@ -88,6 +95,6 @@ next_theme() { local i; i=$(index_of "$(current)") || i=-1; echo "${themes[(i + 
 case "${1:-toggle}" in
     toggle)  switch_to "$(next_theme)" ;;
     blue|green) switch_to "$1" ;;
-    restore) apply_gtk ;;
+    restore) current > "$state.new" && mv "$state.new" "$state"; apply_gtk ;;
     *) echo "usage: $(basename "$0") [toggle|blue|green|restore]"; exit 1 ;;
 esac

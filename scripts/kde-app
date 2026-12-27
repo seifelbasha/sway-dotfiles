@@ -20,6 +20,12 @@ colors="$sway/kde/$theme.kdeglobals"
 
 mkdir -p "$overlay"
 
+# settings an app saved for the first time landed here: move them to the real config dir
+for f in "$overlay"/* "$overlay"/.[!.]*; do
+    name=${f##*/}
+    [[ -e $f && ! -L $f && ! -e $real/$name && $name != kdeglobals && $name != *.lock ]] && mv "$f" "$real/"
+done
+
 # link everything from the real config dir (except kdeglobals)
 for f in "$real"/* "$real"/.[!.]*; do
     [[ -e $f || -L $f ]] || continue

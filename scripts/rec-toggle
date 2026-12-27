@@ -14,3 +14,4 @@ else
     notify-send "Recording started"
     wf-recorder -f "$file"
 fi
+[ -s "$file" ] || notify-send -u critical "Recording failed"
