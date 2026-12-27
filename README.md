@@ -37,8 +37,8 @@ sudo apt install $(sed 's/#.*//' ~/.config/sway/packages.txt | xargs)
 Then log out, pick **Sway** at the login screen and log in.
 
 - Optional apps the keybinds open: `sudo apt install $(sed 's/#.*//' ~/.config/sway/packages-optional.txt | xargs)`
-- `install.sh` links the configs into `~/.config`, downloads JetBrainsMono Nerd Font and the
-  Orchis-Grey-Dark GTK theme, and turns on dark mode. It never deletes anything (files in the
+- `install.sh` links the configs into `~/.config`, downloads JetBrainsMono Nerd Font, the
+  Orchis-Grey-Dark GTK theme and the Fluent icons, and turns on dark mode. It never deletes anything (files in the
   way are renamed to `*.bak-<date>`) and is safe to run again.
 - Brave, Discord and WezTerm aren't in Debian's repos. Links are in `packages-optional.txt`.
 
@@ -70,4 +70,4 @@ the app keybinds near the bottom.
 
 - **Boxes instead of icons:** the Nerd Font is missing, re-run `install.sh`.
 - **Bar or notifications missing:** run `waybar` or `swaync` in a terminal to see the error.
-- **Check the config:** `sway -C`.
+- **Check the config:** `sway -C`. After changing a script: `tests/run.sh` (it doesn't touch your session).

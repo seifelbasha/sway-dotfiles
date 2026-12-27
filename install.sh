@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Sway dotfiles installer.
 # Clone this repo to ~/.config/sway, then run:  ~/.config/sway/install.sh [--no-download]
-# --no-download skips fetching the Nerd Font and the Orchis GTK theme.
+# --no-download skips fetching the Nerd Font, the Fluent icons and the Orchis GTK theme.
 # Safe to re-run. Any existing (non-symlink) file it would replace is moved to *.bak-<date>.
 set -euo pipefail
 
@@ -27,6 +27,16 @@ link() {  # link <source-in-repo> <target>
     echo "   $dst -> $src"
 }
 
+put() {  # put <target>: write stdin there, backing up a different file that's in the way
+    local new; new="$(cat)"
+    mkdir -p "$(dirname "$1")"
+    if [[ -e "$1" ]] && ! cmp -s "$1" <(printf '%s\n' "$new"); then
+        mv "$1" "$1.bak-$STAMP"
+        echo "   backed up $1 -> $1.bak-$STAMP"
+    fi
+    printf '%s\n' "$new" > "$1"
+}
+
 echo "==> Linking app configs"
 link waybar   "$HOME/.config/waybar"
 link foot     "$HOME/.config/foot"
@@ -34,7 +44,6 @@ link gtklock  "$HOME/.config/gtklock"
 link wezterm  "$HOME/.config/wezterm"
 
 echo "==> Linking scripts into ~/.local/bin (sway itself runs them from scripts/)"
-chmod +x "$DOT"/scripts/*
 for s in rec-toggle waybar-battery waybar-bluetooth waybar-network waybar-power waybar-sound; do
     link "scripts/$s" "$HOME/.local/bin/$s"
 done
@@ -43,20 +52,18 @@ echo "==> Folders used by keybinds"
 mkdir -p "$HOME/Screenshots" "$HOME/Videos"
 
 echo "==> Session environment (Dolphin 'Open with' needs XDG_MENU_PREFIX)"
-mkdir -p "$HOME/.config/environment.d"
-echo 'XDG_MENU_PREFIX=plasma-' > "$HOME/.config/environment.d/kde-menu.conf"
+put "$HOME/.config/environment.d/kde-menu.conf" <<< 'XDG_MENU_PREFIX=plasma-'
 for rc in "$HOME/.zprofile" "$HOME/.profile"; do
     [[ -f "$rc" ]] || continue
-    grep -q 'XDG_MENU_PREFIX' "$rc" || echo 'export XDG_MENU_PREFIX=plasma-' >> "$rc"
+    grep -q 'XDG_MENU_PREFIX' "$rc" || printf '\n%s\n' 'export XDG_MENU_PREFIX=plasma-' >> "$rc"
 done
 command -v kbuildsycoca6 >/dev/null && XDG_MENU_PREFIX=plasma- kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
 
 echo "==> Dolphin from the app launcher uses the sway colors too"
 if [[ -f /usr/share/applications/org.kde.dolphin.desktop ]]; then
-    mkdir -p "$HOME/.local/share/applications"
     sed "s|^Exec=dolphin|Exec=$DOT/scripts/kde-app dolphin|" \
-        /usr/share/applications/org.kde.dolphin.desktop \
-        > "$HOME/.local/share/applications/org.kde.dolphin.desktop"
+        /usr/share/applications/org.kde.dolphin.desktop |
+        put "$HOME/.local/share/applications/org.kde.dolphin.desktop"
     echo "   ~/.local/share/applications/org.kde.dolphin.desktop"
 else
     echo "   (dolphin not installed, skipped)"
@@ -73,7 +80,8 @@ fi
 
 if [[ "${1:-}" != "--no-download" ]]; then
     echo "==> Font: JetBrainsMono Nerd Font"
-    if fc-list | grep -qi 'JetBrainsMono Nerd Font'; then
+    # (not grep -q: it stops reading early, which kills fc-list and, with pipefail, the match)
+    if fc-list | grep -i 'JetBrainsMono Nerd Font' >/dev/null; then
         echo "   already installed"
     else
         tmp="$(mktemp -d)"
@@ -95,20 +103,23 @@ if [[ "${1:-}" != "--no-download" ]]; then
         tmp="$(mktemp -d)"
         git clone --depth 1 -q https://github.com/vinceliuice/Fluent-icon-theme "$tmp/fluent"
         (cd "$tmp/fluent" && ./install.sh -d "$tmp/out" green >/dev/null)
-        mkdir -p "$icons"
-        [[ -d "$icons/.Fluent-base" ]] || cp -a "$tmp/out/.Fluent-base" "$icons/"
         for v in "" -dark; do
-            cp -a "$tmp/out/Fluent-green$v" "$icons/Fluent-forest$v"
-            sed -i "s/^Name=Fluent green/Name=Fluent forest/" "$icons/Fluent-forest$v/index.theme"
+            mv "$tmp/out/Fluent-green$v" "$tmp/out/Fluent-forest$v"
+            sed -i "s/^Name=Fluent green/Name=Fluent forest/" "$tmp/out/Fluent-forest$v/index.theme"
         done
         # the dark variant links into ../Fluent-green; point it at ../Fluent-forest
-        find "$icons/Fluent-forest-dark" -maxdepth 1 -type l | while read -r l; do
+        find "$tmp/out/Fluent-forest-dark" -maxdepth 1 -type l | while read -r l; do
             t=$(readlink "$l")
-            [[ $t == ../Fluent-green/* ]] && ln -sfn "../Fluent-forest/${t#../Fluent-green/}" "$l"
+            if [[ $t == ../Fluent-green/* ]]; then ln -sfn "../Fluent-forest/${t#../Fluent-green/}" "$l"; fi
         done
-        find "$icons/Fluent-forest" "$icons/Fluent-forest-dark" -type f -name '*.svg' \
+        find "$tmp/out/Fluent-forest" "$tmp/out/Fluent-forest-dark" -type f -name '*.svg' \
             -exec sed -i 's/#67cb6b/#6b9080/gI' {} +
-        rm -f "$icons"/Fluent-forest*/icon-theme.cache
+        rm -f "$tmp/out"/Fluent-forest*/icon-theme.cache
+        # copied only once finished, the dark one last: it's what "already installed" looks for
+        mkdir -p "$icons"
+        for d in "$tmp/out"/.Fluent-*base "$tmp/out/Fluent-forest" "$tmp/out/Fluent-forest-dark"; do
+            [[ -d "$icons/${d##*/}" ]] || cp -a "$d" "$icons/"
+        done
         rm -rf "$tmp"
         echo "   installed to ~/.local/share/icons/Fluent-forest-dark"
     fi

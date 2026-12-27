@@ -1,10 +1,11 @@
 # Debian 13 (trixie) packages this setup needs. All are in the main Debian repos.
 # Install:  sudo apt install $(sed 's/#.*//' ~/.config/sway/packages.txt | xargs)
 #
-# Not in apt (install.sh fetches the first two for you):
+# Not in apt (install.sh fetches the fonts, icons and GTK theme for you):
 #   - JetBrainsMono Nerd Font   https://www.nerdfonts.com/font-downloads
 #   - Orchis-Grey-Dark GTK theme https://github.com/vinceliuice/Orchis-theme
-#   - rofi >= 2.0 for native Wayland (optional, see README; Debian's rofi works via XWayland)
+#   - Fluent icons (recolored)  https://github.com/vinceliuice/Fluent-icon-theme
+#   - rofi >= 2.0 for native Wayland (optional; Debian's rofi works via XWayland)
 # Apps the keybinds launch are in packages-optional.txt.
 
 # core
