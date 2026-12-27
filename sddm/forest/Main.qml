@@ -36,7 +36,12 @@ Rectangle {
             Component.onCompleted: if (String(model.file).endsWith("sway.desktop")) root.sessionIndex = index
         } }
     }
-    readonly property string userName: userModel.lastUser
+    readonly property string userName: {
+        if (userModel.lastUser !== "") return userModel.lastUser
+        // nobody has logged in through SDDM yet: use the first account
+        var first = users.count > 0 ? users.itemAt(0) : null
+        return first ? first.uname : ""
+    }
     readonly property string displayName: {
         for (var i = 0; i < users.count; i++) {
             var it = users.itemAt(i)
