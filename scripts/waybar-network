@@ -19,21 +19,44 @@ declare -A saved_names
 load_saved() {
     local uuid type name
     while IFS=: read -r uuid type name; do
-        [[ $type == 802-11-wireless ]] && saved_names[$name]=$uuid
+        [[ $type == 802-11-wireless ]] || continue
+        name=${name//\\:/:}; name=${name//\\\\/\\}     # nmcli -t escapes : and \
+        saved_names[$name]=$uuid
     done <&"$saved_fd"
     exec {saved_fd}<&-
 }
 saved_profile() { echo "${saved_names[$1]}"; }
+wifi_uuids()    { nmcli -t -f UUID,TYPE,NAME connection show 2>/dev/null | awk -F: '$2 == "802-11-wireless" { print $1 }'; }
 
+# Profiles are always deleted by UUID and only if we just made them: a VPN or another
+# saved network can have the same name.
 connect_with_password() {
-    local ssid="$1" pw
+    local ssid="$1" pw before uuid
     pw=$(ask "󰌾" "Password for <b>$(escape "$ssid")</b>" "Password" -password) || return
     [[ -z "$pw" ]] && return
+    before=$(wifi_uuids)
     if nmcli --wait 20 device wifi connect "$ssid" password "$pw" ${IFACE:+ifname "$IFACE"} >/dev/null 2>&1; then
         notify "Connected to $ssid"
     else
         # don't leave a broken profile behind
-        nmcli connection delete id "$ssid" >/dev/null 2>&1
+        for uuid in $(wifi_uuids); do
+            [[ "$before" == *"$uuid"* ]] || nmcli connection delete uuid "$uuid" >/dev/null 2>&1
+        done
+        fail "Couldn't connect to $ssid — wrong password?"
+    fi
+}
+
+# A saved network that won't connect: try a new password, put the old one back if that fails too
+update_password() {
+    local ssid="$1" profile="$2" pw old psk=802-11-wireless-security.psk
+    pw=$(ask "󰌾" "Couldn't connect. New password for <b>$(escape "$ssid")</b>" "Password" -password) || return
+    [[ -z "$pw" ]] && return
+    old=$(nmcli -s -e no -g "$psk" connection show uuid "$profile" 2>/dev/null)
+    if nmcli connection modify uuid "$profile" "$psk" "$pw" >/dev/null 2>&1 &&
+            nmcli --wait 20 connection up uuid "$profile" >/dev/null 2>&1; then
+        notify "Connected to $ssid"
+    else
+        [[ -n "$old" ]] && nmcli connection modify uuid "$profile" "$psk" "$old" >/dev/null 2>&1
         fail "Couldn't connect to $ssid — wrong password?"
     fi
 }
@@ -45,9 +68,12 @@ connect_network() {
         notify "Connecting to $ssid…"
         nmcli --wait 20 connection up uuid "$profile" >/dev/null 2>&1 \
             && { notify "Connected to $ssid"; return; }
-        # Saved credentials failed — ask for a new password
-        nmcli connection delete uuid "$profile" >/dev/null 2>&1
-        connect_with_password "$ssid"
+        # It may just be out of range, so the profile stays. A new password only makes sense
+        # for WPA Personal, not for open or enterprise (802.1X) networks.
+        case "$(nmcli -g 802-11-wireless-security.key-mgmt connection show uuid "$profile" 2>/dev/null)" in
+            wpa-psk|sae) update_password "$ssid" "$profile" ;;
+            *)           fail "Couldn't connect to $ssid" ;;
+        esac
     elif [[ -z "$security" || "$security" == "--" ]]; then
         nmcli --wait 20 device wifi connect "$ssid" ${IFACE:+ifname "$IFACE"} >/dev/null 2>&1 \
             && notify "Connected to $ssid" || fail "Couldn't connect to $ssid"
@@ -57,7 +83,7 @@ connect_network() {
 }
 
 connect_hidden() {
-    local ssid sec pw name
+    local ssid sec pw out uuid old
     ssid=$(ask "󰈈" "Connect to a <b>hidden network</b>" "Network name (SSID)") || return
     [[ -z "$ssid" ]] && return
 
@@ -75,18 +101,21 @@ connect_hidden() {
         *) return ;;
     esac
 
-    name="$ssid"
-    nmcli connection delete id "$name" >/dev/null 2>&1   # replace any old profile with this name
-    if ! nmcli connection add type wifi con-name "$name" ${IFACE:+ifname "$IFACE"} \
-            ssid "$ssid" 802-11-wireless.hidden yes "${args[@]}" >/dev/null 2>&1; then
+    # nmcli answers: Connection 'name' (uuid) successfully added.
+    if ! out=$(nmcli connection add type wifi con-name "$ssid" ${IFACE:+ifname "$IFACE"} \
+            ssid "$ssid" 802-11-wireless.hidden yes "${args[@]}" 2>/dev/null) ||
+            ! [[ "$out" =~ \(([0-9a-f-]{36})\) ]]; then
         fail "Couldn't create profile for $ssid"; return
     fi
+    uuid=${BASH_REMATCH[1]}
 
     notify "Connecting to hidden network $ssid…"
-    if nmcli --wait 30 connection up id "$name" >/dev/null 2>&1; then
+    if nmcli --wait 30 connection up uuid "$uuid" >/dev/null 2>&1; then
+        old=$(saved_profile "$ssid")    # the new profile works, so it replaces the old one
+        [[ -n "$old" ]] && nmcli connection delete uuid "$old" >/dev/null 2>&1
         notify "Connected to $ssid"
     else
-        nmcli connection delete id "$name" >/dev/null 2>&1
+        nmcli connection delete uuid "$uuid" >/dev/null 2>&1
         fail "Couldn't connect to hidden network $ssid"
     fi
 }
@@ -94,13 +123,15 @@ connect_hidden() {
 # Submenu for the network you're already on
 manage_current() {
     local ssid="$1" profile choice
-    profile=$(nmcli -t -f NAME,DEVICE connection show --active | awk -F: -v d="$IFACE" '$NF==d{sub(/:[^:]*$/,""); gsub(/\\:/,":"); print; exit}')
+    # by type too: a VPN running over the Wi-Fi is listed with the same device
+    profile=$(nmcli -t -f UUID,TYPE,DEVICE connection show --active |
+              awk -F: -v d="$IFACE" '$2 == "802-11-wireless" && $3 == d { print $1; exit }')
     local ip; ip=$(nmcli -g IP4.ADDRESS device show "$IFACE" 2>/dev/null | head -1)
     choice=$(printf '%s\n' "󰖪  Disconnect" "󰆴  Forget network" "󰁍  Back" |
              menu "$(escape "$ssid")" "Connected · ${ip:-no IP}") || return
     case "$choice" in
-        0) nmcli connection down id "$profile" >/dev/null 2>&1 && notify "Disconnected from $ssid" ;;
-        1) nmcli connection delete id "$profile" >/dev/null 2>&1 && notify "Forgot $ssid" ;;
+        0) nmcli connection down uuid "$profile" >/dev/null 2>&1 && notify "Disconnected from $ssid" ;;
+        1) nmcli connection delete uuid "$profile" >/dev/null 2>&1 && notify "Forgot $ssid" ;;
         2) main ;;
     esac
 }
@@ -135,7 +166,8 @@ main() {
     # Build rows + parallel action list
     local rows=() actions=() active_idx=""
     if [[ -n "$current" ]]; then
-        rows+=("${signal_icons[best_sig[$current] / 20]}  <b>$(escape "$current")</b>   $(dim "connected · ${best_sig[$current]}%")")
+        sig=${best_sig[$current]}   # never put a network name inside [ ] arithmetic
+        rows+=("${signal_icons[sig / 20]}  <b>$(escape "$current")</b>   $(dim "connected · $sig%")")
         actions+=("current")
         active_idx=0
     fi
